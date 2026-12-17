@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#053527" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Lịch Nhắc Việc" />
+  <title>Lịch Nhắc Việc Thông Minh — Bản Beta</title>
+
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./assets/icon-192.png" />
+
+  <!-- Hệ thống Font chữ nghệ thuật chuẩn Tiếng Việt: Plus Jakarta Sans + Be Vietnam Pro + Playfair Display + Lora -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Lora:ital,wght@0,600;1,500;1,600&family=Playfair+Display:wght@700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="./css/styles.css?v=beta2" />
+</head>
+<body>
+  <!-- NỀN ÁNH SÁNG AURORA BAN MAI CHUYỂN ĐỘNG MƯỢT MÀ -->
+  <div class="aurora-bg">
+    <div class="aurora-orb orb-1"></div>
+    <div class="aurora-orb orb-2"></div>
+  </div>
+
+  <div id="toastBox" class="toast-box"></div>
+
+  <div class="app-shell">
+    <!-- HEADER LỜI CHÀO NGẮN GỌN & HỒ SƠ CÁ NHÂN -->
+    <header class="top-header">
+      <div class="user-greet-wrap">
+        <div id="userAvatar" class="user-avatar" title="Chỉnh sửa hồ sơ">LN</div>
+        <div class="user-greet-text">
+          <h1 id="shortGreetingTitle">Chào ngày mới!</h1>
+          <p id="userProfileSub">Bản Beta Độc lập • Hoạt động 100% Offline</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <span id="platformModeBadge" class="beta-pill">BETA</span>
+        <button id="btnTodayQuick" class="icon-btn" title="Về hôm nay">📅</button>
+        <button id="btnEditProfileQuick" class="icon-btn" title="Đổi thông tin cá nhân">👤</button>
+        <button id="btnThemeToggle" class="icon-btn" title="Đổi giao diện Sáng/Tối">🌙</button>
+      </div>
+    </header>
+
+    <!-- ==================== VIEW 1: LỊCH NGÀY & LỜI NHẮC ==================== -->
+    <main id="view-today" class="app-view">
+      <!-- TỜ LỊCH BLOC 3D: LỊCH NẰM NGANG VỚI PHẦN SẮP TỚI + KHUNG TRANH MAY MẮN ÁNH KIM -->
+      <section id="compactBlocBar" class="compact-bloc-bar">
+        <div class="bloc-horizontal-top">
+          <div class="cbloc-date-box">
+            <button id="btnPrevDay" class="cbloc-nav" aria-label="Ngày trước">❮</button>
+            <div class="cbloc-num-stack">
+              <div id="solarWeekday" class="cbloc-wday">Thứ Năm</div>
+              <div id="solarDayNum" class="cbloc-day">17</div>
+              <div id="lunarShortSub" class="cbloc-sub">Tháng 12 • 09/11 ÂL</div>
+              <div id="lunarCanChiYear" class="cbloc-canchi">Năm Bính Ngọ</div>
+            </div>
+            <button id="btnNextDay" class="cbloc-nav" aria-label="Ngày sau">❯</button>
+          </div>
+
+          <div class="cbloc-upcoming-col">
+            <div class="upcoming-action-row">
+              <span class="countdown-chip">
+                <span class="pulse-dot"></span>
+                <span id="liveCountdownText">Đang tải lịch sắp tới...</span>
+              </span>
+              <button id="btnSpeakDay" class="btn-speak-compact">
+                <span id="speakBtnIcon">🔊</span>
+                <span id="speakBtnLabel">Đọc lời nhắc</span>
+                <span class="voice-wave"><i></i><i></i><i></i><i></i></span>
+              </button>
+            </div>
+
+            <div class="quote-inline-box">
+              <span id="dailyQuoteText" class="short-quote-line">“Chuẩn bị chu đáo là một nửa của thành công.”</span>
+              <span id="dailyQuoteAuthor" class="short-quote-author">— Ngạn ngữ</span>
+            </div>
+
+            <div id="hoangDaoInline" class="hoang-dao-inline">✨ Ngày ... • Hoàng đạo: ...</div>
+          </div>
+        </div>
+
+        <!-- TRANH MAY MẮN ÁNH KIM LƯỚT MƯỢT & ĐẦY ĐỦ NỘI DUNG -->
+        <div class="lucky-showcase-bar">
+          <div id="luckyThumbBox" class="lucky-img-frame" title="Chạm để phóng to tranh may mắn">
+            <img id="luckyImage" src="./assets/lucky/lucky_lotus.jpg" alt="Hình ảnh may mắn hôm nay" />
+            <span class="lucky-zoom-hint">🔍 Phóng to</span>
+          </div>
+          <div class="lucky-details-col">
+            <div class="lucky-kicker">🍀 Hình ảnh may mắn của ngày</div>
+            <div id="luckyTitle" class="lucky-full-title">Sen Vàng Bình Minh — Tâm An Vạn Sự Hưng</div>
+            <p id="luckyMeaning" class="lucky-full-meaning">Hoa sen vàng đón nắng sớm mang năng lượng thanh tịnh, sáng suốt và mọi việc trong ngày hanh thông.</p>
+            <div class="lucky-meta-pills">
+              <span id="luckyColorChip" class="lucky-pill-tag">🎨 Màu: Vàng Kim & Ngọc Lục Bảo</span>
+              <span id="luckyNumberChip" class="lucky-pill-tag">🔢 Số cát tường: 08 • 16</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- DẢI 7 NGÀY TRONG TUẦN -->
+      <div id="weekStrip" class="week-strip"></div>
+
+      <!-- NỘI DUNG LỜI NHẮC TRONG NGÀY (TÁCH KHOẢNG CÁCH RÕ RÀNG TRƯỜNG VS TRUNG TÂM) -->
+      <div class="reminders-heading-bar">
+        <h2 id="dayRemindersTitle">📋 Nội dung lời nhắc hôm nay</h2>
+        <button id="btnQuickUploadTop" class="btn-outline" style="padding:5px 12px;font-size:0.78rem;">📂 Cập nhật từ File</button>
+      </div>
+
+      <div id="groupedScheduleContainer"></div>
+    </main>
+
+    <!-- ==================== VIEW 2: LỊCH THÁNG ==================== -->
+    <section id="view-calendar" class="app-view" style="display:none;">
+      <div class="panel-card">
+        <div style="display:flex;align-items:center;justify-content:space-between;">
+          <button id="btnPrevMonth" class="mini-btn">❮</button>
+          <h2 id="monthGridTitle" style="margin:0;">Tháng 12 / 2026</h2>
+          <button id="btnNextMonth" class="mini-btn">❯</button>
+        </div>
+        <div class="month-grid">
+          <div class="month-head">T2</div><div class="month-head">T3</div><div class="month-head">T4</div>
+          <div class="month-head">T5</div><div class="month-head">T6</div><div class="month-head">T7</div><div class="month-head">CN</div>
+        </div>
+        <div class="month-grid" id="monthGridCells"></div>
+        <p style="font-size:0.79rem;color:var(--text-muted);margin-top:10px;">
+          🟢 Lịch Trường / Chính &nbsp;|&nbsp; 🟡 Lịch Trung tâm / Dạy thêm &nbsp;|&nbsp; 🔴 Việc cá nhân đặt trước
+        </p>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 3: FILE CẬP NHẬT LỊCH OFFLINE ==================== -->
+    <section id="view-files" class="app-view" style="display:none;">
+      <div class="panel-card">
+        <h2>📂 Sao Lưu (Backup), Khôi Phục & Cập Nhật Lịch (.json / .xlsx)</h2>
+        <p style="font-size:0.86rem;color:var(--text-secondary);margin-bottom:12px;">
+          Bộ cài ứng dụng là <strong>Lịch trắng 100%</strong>. Bạn có thể sao lưu toàn bộ lịch cá nhân ra tệp Backup (<code>.json</code> hoặc <code>.xlsx</code>) để cất giữ và khôi phục lại bất cứ lúc nào:
+        </p>
+
+        <form id="importScheduleForm" style="background:var(--surface-soft);padding:14px;border-radius:15px;border:1.5px dashed var(--emerald-600);margin-bottom:14px;">
+          <div class="form-group">
+            <label>1. Chọn File Backup (.json) hoặc File Cập Nhật Lịch (.xlsx)</label>
+            <input type="file" id="importFileInput" accept=".xlsx,.json" class="form-control" required />
+          </div>
+          <div class="form-group">
+            <label>2. Chế độ khôi phục / cập nhật</label>
+            <select id="importModeSelect" class="form-control">
+              <option value="replace">🔄 Thay thế bằng dữ liệu trong file (Khôi phục Backup / Đổi TKB mới)</option>
+              <option value="append">➕ Gộp thêm vào lịch hiện tại</option>
+            </select>
+          </div>
+          <button type="submit" class="btn-primary btn-gold" style="width:100%;">♻️ Khôi Phục / Áp Dụng Lịch Ngay</button>
+        </form>
+
+        <div class="action-grid">
+          <div class="action-box">
+            <div>
+              <h3 style="font-size:0.93rem;margin-bottom:4px;">💾 Sao Lưu Trọn Gói (.json)</h3>
+              <p style="font-size:0.81rem;color:var(--text-secondary);">Backup toàn bộ Hồ sơ, Cài đặt giờ nhắc, Lịch tuần & Việc đặt trước thành 1 file để sau này nạp lại.</p>
+            </div>
+            <button type="button" id="btnExportFullBackupJson" class="btn-primary btn-gold">💾 Tải File Backup Đầy Đủ (.json)</button>
+          </div>
+
+          <div class="action-box">
+            <div>
+              <h3 style="font-size:0.93rem;margin-bottom:4px;">📥 Xuất Lịch Ra Excel (.xlsx)</h3>
+              <p style="font-size:0.81rem;color:var(--text-secondary);">Lưu bảng lịch hiện tại ra Excel <code>.xlsx</code> để chỉnh sửa trên máy tính khi đổi lịch.</p>
+            </div>
+            <button type="button" id="btnExportCurrentXlsx" class="btn-primary">📥 Xuất File Excel Hiện Tại (.xlsx)</button>
+          </div>
+
+          <div class="action-box">
+            <div>
+              <h3 style="font-size:0.93rem;margin-bottom:4px;">📄 File Mẫu Trắng (.xlsx)</h3>
+              <p style="font-size:0.81rem;color:var(--text-secondary);">Tải mẫu Excel trắng có sẵn cột hướng dẫn cho người dùng mới tự soạn lịch.</p>
+            </div>
+            <a href="./assets/presets/File_Mau_Cap_Nhat_Lich_Trang.xlsx" download="File_Mau_Cap_Nhat_Lich_Trang.xlsx" class="btn-outline">📄 Tải File Mẫu Trắng (.xlsx)</a>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <h2 style="margin:0;">📌 Các Việc Đặt Lịch Trước (Nhắc trước 1 ngày & 30 phút)</h2>
+          <button id="btnAddFromFilesTab" class="btn-primary btn-gold" style="padding:7px 13px;font-size:0.82rem;">+ Thêm mới</button>
+        </div>
+        <div id="upcomingTasksList" class="timeline-list"></div>
+      </div>
+
+      <div class="panel-card" style="border-color:rgba(220,38,38,0.28);">
+        <h2>🔄 Đặt Lại Về App Trắng Ban Đầu</h2>
+        <p style="font-size:0.84rem;color:var(--text-secondary);margin-bottom:10px;">
+          Xóa toàn bộ lịch trên thiết bị này để kiểm thử luồng người dùng mới tải App lần đầu từ CH Play / App Store:
+        </p>
+        <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
+          <button id="btnResetBlankApp" class="btn-outline" style="color:#dc2626;border-color:#fca5a5;">🗑️ Đặt lại App trắng từ đầu</button>
+          <a href="./privacy.html" target="_blank" class="btn-outline" style="font-size:0.8rem;">🛡️ Chính sách bảo mật (CH Play / App Store)</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 4: ĐIỆN THOẠI & CÀI ĐẶT NHẮC VIỆC ==================== -->
+    <section id="view-phone" class="app-view" style="display:none;">
+      <div class="panel-card">
+        <h2>📱 Xem Trước Màn Hình Thông Báo Điện Thoại</h2>
+        <p style="font-size:0.85rem;color:var(--text-secondary);">
+          Lịch chính và lịch trung tâm được tách khoảng cách rõ ràng ngay trên màn hình khóa điện thoại:
+        </p>
+        <div class="phone-lockscreen-mockup">
+          <div class="lock-clock" id="mockLockClock">06:00</div>
+          <div class="lock-date" id="mockLockDate">Hôm nay</div>
+          <div class="ios-notif-bubble">
+            <div class="ios-notif-header">
+              <span>🔔 LỊCH NHẮC VIỆC</span>
+              <span>Bây giờ</span>
+            </div>
+            <div id="mockNotifBody" class="ios-notif-body">...</div>
+          </div>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:center;">
+          <button id="btnTestNotificationNow" class="btn-primary btn-gold">🔔 Bắn thử thông báo & Đọc lời ngay</button>
+          <button id="btnEnableBrowserNotif" class="btn-outline">✅ Cấp quyền thông báo trên máy</button>
+          <button id="btnExportIcsOffline" class="btn-primary">📅 Đồng bộ vào Lịch Điện Thoại (.ics)</button>
+        </div>
+      </div>
+
+      <div class="panel-card">
+        <h2>⚙️ Cài Đặt Giờ Nhắc & Cá Nhân Hóa</h2>
+        <form id="settingsForm" style="margin-top:10px;">
+          <div class="form-row">
+            <div class="form-group">
+              <label>🏫 Tên khối lịch chính (Nhóm 1)</label>
+              <input type="text" id="setPrimaryTitle" class="form-control" placeholder="VD: Lịch Dạy Ở Trường" />
+            </div>
+            <div class="form-group">
+              <label>📐 Tên khối lịch phụ / trung tâm (Nhóm 2)</label>
+              <input type="text" id="setSecondaryTitle" class="form-control" placeholder="VD: Dạy Thêm Toán Ở Trung Tâm" />
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>🌅 Giờ nhắc đầu buổi sáng</label>
+              <input type="time" id="setMorningTime" class="form-control" value="06:00" />
+            </div>
+            <div class="form-group">
+              <label>⏰ Nhắc trước mỗi việc (phút)</label>
+              <input type="number" id="setAdvanceMin" class="form-control" min="5" max="120" value="30" />
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>🗓️ Giờ nhắc trước 1 ngày (tối hôm trước)</label>
+              <input type="time" id="setPrevDayTime" class="form-control" value="20:00" />
+            </div>
+            <div class="form-group">
+              <label>🎙️ Giọng đọc Tiếng Việt</label>
+              <select id="setVoiceName" class="form-control">
+                <option value="vi-VN-HoaiMyNeural">Giọng Nữ Truyền Cảm (Tiếng Việt)</option>
+                <option value="vi-VN-NamMinhNeural">Giọng Nam Trầm Ấm (Tiếng Việt)</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>📚 Hiển thị tuần học</label>
+              <select id="setShowSchoolWeek" class="form-control">
+                <option value="1">Có (Dành cho Giáo viên / Học sinh)</option>
+                <option value="0">Ẩn (Dành cho ngành nghề khác)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>🔢 Độ lệch tuần học (bù nghỉ lễ/Tết)</label>
+              <input type="number" id="setWeekOffset" class="form-control" min="-10" max="10" value="0" />
+            </div>
+          </div>
+          <div class="check-row" style="margin-bottom:12px;">
+            <label class="check-item">
+              <input type="checkbox" id="setAutoSpeak" checked />
+              <span>Tự động đọc lời nhắc bằng Tiếng Việt khi đến giờ</span>
+            </label>
+          </div>
+          <button type="submit" class="btn-primary">💾 Lưu cài đặt trên thiết bị</button>
+        </form>
+      </div>
+    </section>
+  </div>
+
+  <!-- THANH ĐIỀU HƯỚNG KÍNH MỜ DƯỚI CÙNG -->
+  <nav class="bottom-nav">
+    <button class="bnav-item active" data-view="view-today">
+      <span class="b-ico">📋</span>
+      <span>Lời Nhắc</span>
+    </button>
+    <button class="bnav-item" data-view="view-calendar">
+      <span class="b-ico">🗓️</span>
+      <span>Lịch Tháng</span>
+    </button>
+    <button id="btnOpenAddModal" class="fab-add-btn" title="Thêm công việc hoặc lịch tuần mới">+</button>
+    <button class="bnav-item" data-view="view-files">
+      <span class="b-ico">📂</span>
+      <span>File Lịch</span>
+    </button>
+    <button class="bnav-item" data-view="view-phone">
+      <span class="b-ico">📲</span>
+      <span>Nhắc & Cài Đặt</span>
+    </button>
+  </nav>
+
+  <!-- ==================== MODAL 1: HỎI THÔNG TIN KHI CHẠY LẦN ĐẦU (APP TRẮNG) ==================== -->
+  <div id="onboardingModal" class="modal-backdrop">
+    <div class="modal-card">
+      <div style="text-align:center;margin-bottom:14px;">
+        <div style="font-size:2.3rem;">🌟</div>
+        <h2 style="font-size:1.22rem;font-weight:800;letter-spacing:-0.015em;">Chào mừng đến với Lịch Nhắc Việc</h2>
+        <p style="font-size:0.86rem;color:var(--text-secondary);margin-top:4px;">
+          Cho ứng dụng biết vài thông tin để xưng hô và cá nhân hóa lời nhắc trên điện thoại của bạn:
+        </p>
+      </div>
+      <form id="onboardingForm">
+        <div class="form-group">
+          <label>1. Họ tên hiển thị *</label>
+          <input type="text" id="obName" class="form-control" placeholder="VD: Nguyễn Minh Anh" required />
+        </div>
+        <div class="form-group">
+          <label>2. Nghề nghiệp *</label>
+          <input type="text" id="obOccupation" class="form-control" placeholder="VD: Giáo viên / Nhân viên văn phòng / Kinh doanh..." required />
+          <div class="occ-chips">
+            <span class="occ-chip" data-occ="Giáo viên">👨‍🏫 Giáo viên</span>
+            <span class="occ-chip" data-occ="Nhân viên văn phòng">💼 Văn phòng</span>
+            <span class="occ-chip" data-occ="Kinh doanh">📈 Kinh doanh</span>
+            <span class="occ-chip" data-occ="Kỹ sư / CNTT">💻 Kỹ sư / CNTT</span>
+            <span class="occ-chip" data-occ="Sinh viên">🎓 Sinh viên</span>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>3. Độ tuổi *</label>
+          <input type="number" id="obAge" class="form-control" min="6" max="100" placeholder="VD: 35" required />
+        </div>
+        <div class="form-group" style="background:var(--surface-soft);padding:11px 12px;border-radius:12px;border:1px dashed var(--border-color);">
+          <label style="margin-bottom:4px;">♻️ Đã có File Backup (.json) hoặc File Lịch (.xlsx)? (Tùy chọn)</label>
+          <input type="file" id="obScheduleFile" accept=".xlsx,.json" class="form-control" style="font-size:0.82rem;padding:7px;" />
+          <p style="font-size:0.75rem;color:var(--text-muted);margin-top:4px;">
+            Để trống nếu muốn bắt đầu với <strong>Lịch trắng 100%</strong>, hoặc chọn file Backup của bạn để khôi phục ngay toàn bộ hồ sơ & lịch.
+          </p>
+        </div>
+        <button type="submit" class="btn-primary btn-gold" style="width:100%;padding:12px;font-size:0.96rem;margin-top:6px;">
+          🚀 Bắt Đầu Sử Dụng Ngay
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 2: THÊM CÔNG VIỆC HOẶC LỊCH CỐ ĐỊNH HẰNG TUẦN ==================== -->
+  <div id="addModal" class="modal-backdrop">
+    <div class="modal-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <h2 style="font-size:1.12rem;font-weight:800;">✨ Thêm Lịch Nhắc Việc Của Bạn</h2>
+        <button id="btnCloseAddModal" class="mini-btn">✕</button>
+      </div>
+
+      <div class="mode-switch">
+        <button type="button" class="mode-btn active" id="modeBtnDate">📌 Việc theo ngày (Nhắc trước 1 ngày)</button>
+        <button type="button" class="mode-btn" id="modeBtnWeekly">🔁 Lịch cố định hằng tuần</button>
+      </div>
+
+      <form id="addEntryForm">
+        <input type="hidden" id="entryMode" value="date" />
+
+        <div class="form-group">
+          <label>Nội dung công việc / Ca làm / Lớp dạy *</label>
+          <input type="text" id="entryTitle" class="form-control" placeholder="VD: Họp đầu tuần / Dạy lớp 10A1 / Ca trực chiều..." required />
+        </div>
+
+        <div class="form-row">
+          <div class="form-group" id="dateFieldWrap">
+            <label>Ngày diễn ra *</label>
+            <input type="date" id="entryDate" class="form-control" />
+          </div>
+          <div class="form-group" id="weekdayFieldWrap" style="display:none;">
+            <label>Lặp lại vào Thứ *</label>
+            <select id="entryWeekday" class="form-control">
+              <option value="0">Thứ Hai</option>
+              <option value="1">Thứ Ba</option>
+              <option value="2">Thứ Tư</option>
+              <option value="3">Thứ Năm</option>
+              <option value="4">Thứ Sáu</option>
+              <option value="5">Thứ Bảy</option>
+              <option value="6">Chủ Nhật</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Thuộc khối lịch (Tách khoảng cách)</label>
+            <select id="entryGroupType" class="form-control">
+              <option value="primary">🏫 Khối 1: Trường / Công việc chính</option>
+              <option value="secondary">📐 Khối 2: Dạy thêm Trung tâm / Ca phụ</option>
+              <option value="personal">🌟 Khối 3: Việc cá nhân riêng</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label>Giờ bắt đầu *</label>
+            <input type="time" id="entryStart" class="form-control" value="07:30" required />
+          </div>
+          <div class="form-group">
+            <label>Giờ kết thúc</label>
+            <input type="time" id="entryEnd" class="form-control" value="09:00" />
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label>Tiết / Ca (Tùy chọn)</label>
+            <input type="text" id="entryPeriod" class="form-control" placeholder="VD: Tiết 1 / Ca Tối 1" />
+          </div>
+          <div class="form-group">
+            <label>Địa điểm / Phòng</label>
+            <input type="text" id="entryLocation" class="form-control" placeholder="VD: Phòng họp A / Cơ sở 2..." />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Ghi chú ngắn</label>
+          <input type="text" id="entryNotes" class="form-control" placeholder="Nội dung bài hoặc vật dụng cần chuẩn bị..." />
+        </div>
+
+        <div class="form-group" id="dateRemindChecks">
+          <label>Tự động nhắc & đọc lời</label>
+          <div class="check-row">
+            <label class="check-item">
+              <input type="checkbox" id="entryRemind1Day" checked />
+              <span>🗓️ Nhắc trước 1 ngày</span>
+            </label>
+            <label class="check-item">
+              <input type="checkbox" id="entryRemind30m" checked />
+              <span>⏰ Nhắc trước 30 phút & gộp đọc đầu buổi sáng</span>
+            </label>
+          </div>
+        </div>
+
+        <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px;">
+          <button type="button" id="btnCancelAdd" class="btn-outline">Hủy</button>
+          <button type="submit" class="btn-primary btn-gold">💾 Lưu Vào Lịch</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 3: PHÓNG TO TRANH MAY MẮN -->
+  <div id="luckyModal" class="modal-backdrop">
+    <div class="modal-card" style="text-align:center;max-width:400px;">
+      <img id="luckyModalImg" src="./assets/lucky/lucky_lotus.jpg" alt="May mắn" style="width:100%;height:260px;object-fit:cover;border-radius:16px;margin-bottom:12px;" />
+      <h3 id="luckyModalTitle" style="font-size:1.1rem;font-weight:800;margin-bottom:6px;"></h3>
+      <p id="luckyModalMeta" style="font-size:0.86rem;color:var(--text-secondary);white-space:pre-line;margin-bottom:14px;"></p>
+      <button id="btnCloseLuckyModal" class="btn-primary" style="width:100%;">Đóng</button>
+    </div>
+  </div>
+
+  <!-- CÁC MODULE ĐỘC LẬP 100% OFFLINE (KHÔNG CẦN SERVER KHI ĐÓNG GÓI APK / AAB / IPA) -->
+  <script src="./vendor/xlsx.full.min.js"></script>
+  <script src="./js/lunar-wisdom.js?v=beta2"></script>
+  <script src="./js/native-bridge.js?v=beta2"></script>
+  <script src="./js/local-engine.js?v=beta2"></script>
+  <script src="./js/app.js?v=beta2"></script>
+</body>
+</html>

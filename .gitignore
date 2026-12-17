@@ -1,0 +1,23 @@
+# Bảo vệ dữ liệu & bản sao lưu cá nhân của thầy — KHÔNG đưa vào bộ cài chung & GitHub
+Backup_Lich_Ca_Nhan/
+Bo_Ho_So_Nop_CH_Play/
+Goi_Cai_Dat_Dien_Thoai/
+/File_Cap_Nhat_Lich_Thay_Pham_Van_Dung.xlsx
+/File_Mau_Cap_Nhat_Lich_Trang.xlsx
+app_data.py
+schedule_io.py
+daily_wisdom.py
+server.py
+Chay_App_Lich_Nhac_Viec.bat
+lich_nhac_viec.db
+tts_cache/
+*.pdf
+lich-day.jpg
+Lich-day-them.jpg
+lich-cac-tiet-day.jpg
+static/
+
+# Thư mục biên dịch tạm
+node_modules/
+__pycache__/
+*.pyc

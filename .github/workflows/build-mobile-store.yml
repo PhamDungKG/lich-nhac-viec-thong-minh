@@ -1,0 +1,160 @@
+name: Build Signed APK & CH Play AAB + Deploy Live HTTPS App
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages-and-mobile"
+  cancel-in-progress: false
+
+jobs:
+  deploy-live-pwa-and-privacy:
+    name: Deploy Live HTTPS App & CH Play Privacy Policy (GitHub Pages)
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout Source
+        uses: actions/checkout@v4
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload www/ Static Bundle
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: './www'
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+  build-signed-android:
+    name: Build Signed APK (Cài điện thoại ngay) & Signed AAB (Nộp CH Play)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Source
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup Java JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Install Capacitor Dependencies
+        run: npm install
+
+      - name: Initialize Android Project & Adaptive Icons
+        run: |
+          if [ ! -d "android" ]; then
+            npx cap add android
+          fi
+          mkdir -p assets
+          cp www/assets/icon-1024.png assets/icon.png
+          cp www/assets/icon-1024.png assets/splash.png
+          npx capacitor-assets generate --android --iconBackgroundColor '#053527' --splashBackgroundColor '#053527' || true
+          npx cap sync android
+
+      - name: Configure Android Permissions (Notifications & Exact Alarms)
+        run: |
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          if ! grep -q "POST_NOTIFICATIONS" "$MANIFEST"; then
+            sed -i 's/<application/<uses-permission android:name="android.permission.POST_NOTIFICATIONS" \/>\n    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" \/>\n    <uses-permission android:name="android.permission.USE_EXACT_ALARM" \/>\n    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" \/>\n    <uses-permission android:name="android.permission.VIBRATE" \/>\n    <application/' "$MANIFEST"
+          fi
+
+      - name: Prepare Release Keystore & Signing Config for CH Play
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          mkdir -p signing_out
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > android/app/upload-keystore.jks
+            STORE_PW="$KS_PASS"
+            ALIAS_NAME="$KEY_ALIAS"
+            KEY_PW="$KEY_PASS"
+          else
+            STORE_PW="LichNhacViec2026!"
+            ALIAS_NAME="lichnhacviec_upload"
+            KEY_PW="LichNhacViec2026!"
+            keytool -genkeypair -v \
+              -keystore android/app/upload-keystore.jks \
+              -alias "$ALIAS_NAME" \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass "$STORE_PW" -keypass "$KEY_PW" \
+              -dname "CN=Lich Nhac Viec Thong Minh, OU=Mobile, O=LichNhacViec, L=AnGiang, ST=AnGiang, C=VN"
+            cp android/app/upload-keystore.jks signing_out/upload-keystore.jks
+            cat <<EOF > signing_out/THONG_TIN_KHOA_KY_SO_CHPLAY.txt
+          Keystore File : upload-keystore.jks
+          Key Alias     : $ALIAS_NAME
+          Store Password: $STORE_PW
+          Key Password  : $KEY_PW
+          (Luu giu file upload-keystore.jks nay can than de cap nhat cac phien ban sau tren CH Play)
+          EOF
+          fi
+
+          python3 - <<'PY'
+          from pathlib import Path
+          gradle_path = Path("android/app/build.gradle")
+          txt = gradle_path.read_text(encoding="utf-8")
+          signing_block = """
+              signingConfigs {
+                  release {
+                      storeFile file('upload-keystore.jks')
+                      storePassword System.getenv('SIGN_STORE_PW') ?: 'LichNhacViec2026!'
+                      keyAlias System.getenv('SIGN_ALIAS') ?: 'lichnhacviec_upload'
+                      keyPassword System.getenv('SIGN_KEY_PW') ?: 'LichNhacViec2026!'
+                  }
+              }
+          """
+          if "signingConfigs" not in txt:
+              txt = txt.replace("buildTypes {", signing_block + "\n    buildTypes {", 1)
+              txt = txt.replace("buildTypes {\n        release {", "buildTypes {\n        release {\n            signingConfig signingConfigs.release", 1)
+              gradle_path.write_text(txt, encoding="utf-8")
+          print("Injected release signingConfig into android/app/build.gradle")
+          PY
+
+      - name: Build Signed Release APK & Signed Release AAB (CH Play)
+        working-directory: android
+        env:
+          SIGN_STORE_PW: ${{ secrets.ANDROID_KEYSTORE_PASSWORD || 'LichNhacViec2026!' }}
+          SIGN_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS || 'lichnhacviec_upload' }}
+          SIGN_KEY_PW: ${{ secrets.ANDROID_KEY_PASSWORD || 'LichNhacViec2026!' }}
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease bundleRelease
+
+      - name: Upload Signed APK (Cài đặt trực tiếp lên điện thoại Android)
+        uses: actions/upload-artifact@v4
+        with:
+          name: 1-Cai-Tren-Dien-Thoai-LichNhacViec-Signed-APK
+          path: android/app/build/outputs/apk/release/app-release.apk
+
+      - name: Upload Signed AAB (File chuẩn nộp lên Google Play Console / CH Play)
+        uses: actions/upload-artifact@v4
+        with:
+          name: 2-Nop-CH-Play-LichNhacViec-Signed-AAB
+          path: android/app/build/outputs/bundle/release/app-release.aab
+
+      - name: Upload Keystore Backup (Chỉ khi tạo khóa mới)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: 3-Khoa-Ky-So-Keystore-CHPlay
+          path: signing_out/

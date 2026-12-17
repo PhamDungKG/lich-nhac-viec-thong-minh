@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600">
+  <defs>
+    <radialGradient id="meadow" cx="50%" cy="45%" r="70%">
+      <stop offset="0%" stop-color="#bef264"/><stop offset="55%" stop-color="#16a34a"/><stop offset="100%" stop-color="#052e16"/>
+    </radialGradient>
+  </defs>
+  <rect width="600" height="600" fill="url(#meadow)"/>
+  <path d="M300 310 Q320 430 375 535" fill="none" stroke="#4ade80" stroke-width="14" stroke-linecap="round"/>
+  <g transform="translate(300,285)" fill="#22c55e">
+    <path d="M0 0 C-55 -95 -135 -40 -65 0 C-135 40 -55 95 0 0 Z" transform="rotate(45)"/>
+    <path d="M0 0 C-55 -95 -135 -40 -65 0 C-135 40 -55 95 0 0 Z" transform="rotate(135)"/>
+    <path d="M0 0 C-55 -95 -135 -40 -65 0 C-135 40 -55 95 0 0 Z" transform="rotate(225)"/>
+    <path d="M0 0 C-55 -95 -135 -40 -65 0 C-135 40 -55 95 0 0 Z" transform="rotate(315)"/>
+    <circle cx="0" cy="0" r="12" fill="#bbf7d0"/>
+  </g>
+</svg>

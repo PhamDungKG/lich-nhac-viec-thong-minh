@@ -1,0 +1,67 @@
+const CACHE_NAME = 'lich-nhac-viec-beta-v2';
+const OFFLINE_ASSETS = [
+  './',
+  './index.html',
+  './manifest.json',
+  './privacy.html',
+  './css/styles.css?v=beta2',
+  './vendor/xlsx.full.min.js',
+  './js/lunar-wisdom.js?v=beta2',
+  './js/native-bridge.js?v=beta2',
+  './js/local-engine.js?v=beta2',
+  './js/app.js?v=beta2',
+  './assets/icon-192.png',
+  './assets/icon-512.png',
+  './assets/lucky/lucky_lotus.jpg',
+  './assets/lucky/lucky_koi.jpg',
+  './assets/lucky/sailboat.svg',
+  './assets/lucky/maivang.svg',
+  './assets/lucky/crane.svg',
+  './assets/lucky/clover.svg',
+  './assets/lucky/bamboo.svg'
+];
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(OFFLINE_ASSETS)).catch(() => {})
+  );
+  self.skipWaiting();
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys().then((keys) =>
+      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+    ).then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener('fetch', (event) => {
+  if (event.request.method !== 'GET') return;
+  event.respondWith(
+    fetch(event.request)
+      .then((resp) => {
+        const clone = resp.clone();
+        caches.open(CACHE_NAME).then((c) => c.put(event.request, clone)).catch(() => {});
+        return resp;
+      })
+      .catch(() => caches.match(event.request))
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const targetUrl = (event.notification.data && event.notification.data.url) || './?autovoice=1';
+  event.waitUntil(
+    clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {
+      for (const client of windowClients) {
+        if ('focus' in client) {
+          client.focus();
+          client.postMessage({ type: 'SPEAK_NOW', speech: event.notification.data && event.notification.data.speech });
+          return;
+        }
+      }
+      if (clients.openWindow) return clients.openWindow(targetUrl);
+    })
+  );
+});

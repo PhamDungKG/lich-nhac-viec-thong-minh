@@ -1,0 +1,854 @@
+/* ==========================================================================
+   LOCAL-ENGINE.JS — ENGINE LƯU TRỮ & LẬP LỊCH ĐỘC LẬP 100% OFFLINE TRÊN ĐIỆN THOẠI
+   - Hoạt động hoàn toàn không cần Server khi đóng gói APK / AAB (CH Play) & IPA (App Store)
+   - Đọc / Xuất file cập nhật lịch Excel (.xlsx) & JSON trực tiếp trên thiết bị (SheetJS)
+   - Xuất lịch chuẩn iCalendar (.ics) trực tiếp trên điện thoại
+   ========================================================================== */
+
+(function (global) {
+  const STORAGE_KEY = 'lnv_clean_store_v2';
+
+  const WEEKDAY_NAMES_VI = {
+    0: 'Thứ Hai',
+    1: 'Thứ Ba',
+    2: 'Thứ Tư',
+    3: 'Thứ Năm',
+    4: 'Thứ Sáu',
+    5: 'Thứ Bảy',
+    6: 'Chủ Nhật',
+  };
+
+  function createDefaultStore() {
+    const randCode = Math.floor(1000 + Math.random() * 9000);
+    return {
+      nextWeeklyId: 1,
+      nextTaskId: 1,
+      settings: {
+        onboarded: '0',
+        display_name: '',
+        occupation: '',
+        age: '',
+        primary_group_title: 'Công Việc Chính / Ban Ngày',
+        secondary_group_title: 'Ca Chiều Tối / Trung Tâm',
+        show_school_week: '0',
+        morning_time: '06:00',
+        advance_minutes: '30',
+        prev_day_time: '20:00',
+        voice_name: 'vi-VN-HoaiMyNeural',
+        auto_speak: '1',
+        ntfy_topic: `lich-nhac-viec-${randCode}`,
+        week_offset: '0',
+      },
+      weekly: [],
+      tasks: [],
+      firedKeys: {},
+    };
+  }
+
+  let store = loadStore();
+
+  function loadStore() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        const def = createDefaultStore();
+        return {
+          ...def,
+          ...parsed,
+          settings: { ...def.settings, ...(parsed.settings || {}) },
+          weekly: Array.isArray(parsed.weekly) ? parsed.weekly : [],
+          tasks: Array.isArray(parsed.tasks) ? parsed.tasks : [],
+          firedKeys: parsed.firedKeys || {},
+        };
+      }
+    } catch (_) {}
+    return createDefaultStore();
+  }
+
+  function saveStore() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+    } catch (e) {
+      console.warn('[LocalEngine] Save error:', e);
+    }
+    if (global.NativeBridge) {
+      global.NativeBridge.syncNativeScheduledNotifications(buildDayBundle, store.settings, store.tasks);
+    }
+  }
+
+  /**
+   * Xuất bản Sao lưu trọn gói (.json Backup) gồm cả Hồ sơ, Cài đặt, Lịch tuần & Việc đặt trước
+   */
+  async function exportFullBackupJson() {
+    const disp = store.settings.display_name || 'Ca_Nhan';
+    const payload = {
+      backup_version: '1.0',
+      exported_at: new Date().toISOString(),
+      profile_and_settings: { ...store.settings },
+      weekly: store.weekly,
+      tasks: store.tasks,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
+    const cleanName = disp.replace(/\s+/g, '_');
+    const todayStr = formatISODate(new Date());
+    await global.NativeBridge.exportFile(`Backup_Lich_Nhac_Viec_${cleanName}_${todayStr}.json`, blob);
+  }
+
+  function jsDateToWeekdayMonday0(dt) {
+    const d = dt.getDay(); // 0 = Sun .. 6 = Sat
+    return d === 0 ? 6 : d - 1;
+  }
+
+  function parseISODate(iso) {
+    const [y, m, d] = iso.split('-').map(Number);
+    return new Date(y, m - 1, d);
+  }
+
+  function formatISODate(dt) {
+    return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+  }
+
+  function getSchoolWeek(isoDate, weekOffset = 0) {
+    const target = parseISODate(isoDate);
+    const wday = jsDateToWeekdayMonday0(target);
+    const targetMonday = new Date(target.getFullYear(), target.getMonth(), target.getDate() - wday);
+    const anchorMonday = new Date(2026, 11, 14); // 2026-12-14 = Tuần 15
+    const diffDays = Math.round((targetMonday - anchorMonday) / 86400000);
+    const deltaWeeks = Math.floor(diffDays / 7);
+    const w = 15 + deltaWeeks + Number(weekOffset || 0);
+    return Math.max(1, Math.min(35, w));
+  }
+
+  function buildShortGreeting(settings) {
+    const name = (settings.display_name || '').trim();
+    const occ = (settings.occupation || '').trim().toLowerCase();
+    const hr = new Date().getHours();
+    const period = hr < 11 ? 'buổi sáng' : (hr < 18 ? 'buổi chiều' : 'buổi tối');
+    if (!name) return `Chào ${period}! Hãy thiết lập lịch nhắc của bạn.`;
+
+    let prefix = '';
+    if (occ.includes('giáo viên') || occ.includes('giảng viên')) {
+      const padded = ` ${name.toLowerCase()} `;
+      if (padded.includes(' thị ')) prefix = 'Cô ';
+      else if (padded.includes(' văn ')) prefix = 'Thầy ';
+    }
+    return `Chào ${period}, ${prefix}${name}!`;
+  }
+
+  function hhmmToMins(hhmm) {
+    if (!hhmm || !hhmm.includes(':')) return 0;
+    const [h, m] = hhmm.split(':').map(Number);
+    return (h || 0) * 60 + (m || 0);
+  }
+
+  function computeTransitionGap(primaryEvents, secondaryEvents) {
+    if (!primaryEvents.length || !secondaryEvents.length) return null;
+    let lastPrimary = primaryEvents[0];
+    for (const e of primaryEvents) {
+      if (hhmmToMins(e.end || e.start) > hhmmToMins(lastPrimary.end || lastPrimary.start)) {
+        lastPrimary = e;
+      }
+    }
+    let firstSecondary = secondaryEvents[0];
+    for (const e of secondaryEvents) {
+      if (hhmmToMins(e.start) < hhmmToMins(firstSecondary.start)) {
+        firstSecondary = e;
+      }
+    }
+    const endStr = lastPrimary.end || lastPrimary.start;
+    const startStr = firstSecondary.start;
+    const diff = hhmmToMins(startStr) - hhmmToMins(endStr);
+
+    if (diff > 0) {
+      const hrs = Math.floor(diff / 60);
+      const mins = diff % 60;
+      const dur = hrs > 0 && mins > 0 ? `${hrs} giờ ${mins} phút` : (hrs > 0 ? `${hrs} giờ` : `${mins} phút`);
+      return {
+        minutes: diff,
+        from_time: endStr,
+        to_time: startStr,
+        status: 'ok',
+        label: `Khoảng nghỉ & di chuyển sang Trung tâm / Ca phụ: ${dur} (${endStr} → ${startStr})`,
+      };
+    }
+    if (diff === 0) {
+      return {
+        minutes: 0,
+        from_time: endStr,
+        to_time: startStr,
+        status: 'tight',
+        label: `Chuyển ca sát giờ (${endStr} → ${startStr}) — Lưu ý chuẩn bị di chuyển sớm`,
+      };
+    }
+    return {
+      minutes: diff,
+      from_time: endStr,
+      to_time: startStr,
+      status: 'overlap',
+      label: `Lưu ý trùng khung giờ giữa hai khối lịch (${endStr} và ${startStr})`,
+    };
+  }
+
+  function buildDayBundle(isoDate) {
+    const dt = parseISODate(isoDate);
+    const wday = jsDateToWeekdayMonday0(dt);
+    const wname = WEEKDAY_NAMES_VI[wday];
+    const weekOffset = Number(store.settings.week_offset || 0);
+    const schoolWeek = getSchoolWeek(isoDate, weekOffset);
+    const insp = global.LunarWisdom.getDailyInspiration(isoDate);
+
+    const events = [];
+
+    // 1. Lịch cố định hằng tuần
+    for (const w of store.weekly) {
+      if (Number(w.weekday) !== wday) continue;
+      let sub = w.subtitle || '';
+      if (w.ppct_grade && w.ppct_order) {
+        const ppctTxt = global.LunarWisdom.getPPCTTitle(w.ppct_grade, schoolWeek, w.ppct_order);
+        sub = sub ? `${ppctTxt} • ${sub}` : ppctTxt;
+      }
+      const gtype = w.group_type || 'primary';
+      events.push({
+        id: `wk_${w.id}_${isoDate}`,
+        weekly_id: w.id,
+        kind: 'weekly',
+        group_type: gtype,
+        group_label: w.group_label || (gtype === 'secondary' ? store.settings.secondary_group_title : store.settings.primary_group_title),
+        period_label: w.period_label || 'Lịch tuần',
+        start: w.start_time,
+        end: w.end_time || '',
+        title: w.title,
+        location: w.location || '',
+        subtitle: sub,
+        remind_30m: w.remind_30m !== false,
+        completed: false,
+      });
+    }
+
+    // 2. Công việc theo ngày cụ thể
+    for (const t of store.tasks) {
+      if (t.task_date !== isoDate) continue;
+      let cat = t.category || 'primary';
+      if (cat === 'school') cat = 'primary';
+      if (cat === 'center') cat = 'secondary';
+      events.push({
+        id: `task_${t.id}`,
+        task_id: t.id,
+        kind: 'custom',
+        group_type: cat,
+        group_label: 'Việc đặt lịch trước',
+        period_label: 'Đặt trước',
+        start: t.start_time,
+        end: t.end_time || '',
+        title: t.title,
+        location: t.location || '',
+        subtitle: t.notes || 'Nhắc trước 1 ngày & trước 30 phút',
+        remind_1day: Boolean(t.remind_1day),
+        remind_30m: Boolean(t.remind_30m),
+        completed: Boolean(t.completed),
+      });
+    }
+
+    events.sort((a, b) => a.start.localeCompare(b.start));
+
+    const primary = events.filter((e) => e.group_type === 'primary');
+    const secondary = events.filter((e) => e.group_type === 'secondary');
+    const personal = events.filter((e) => e.group_type !== 'primary' && e.group_type !== 'secondary');
+    const transition_gap = computeTransitionGap(primary, secondary);
+    const short_greeting = buildShortGreeting(store.settings);
+
+    const ddStr = String(dt.getDate()).padStart(2, '0');
+    const mmStr = String(dt.getMonth() + 1).padStart(2, '0');
+    const lDay = String(insp.lunar.day).padStart(2, '0');
+    const lMon = String(insp.lunar.month).padStart(2, '0');
+
+    // Màn hình khóa điện thoại: Tách dòng rõ ràng giữa Lịch Trường và Lịch Trung tâm
+    const notifBlocks = [
+      `📅 ${wname} ${ddStr}/${mmStr}/${dt.getFullYear()} (${lDay}/${lMon} ÂL)${store.settings.show_school_week === '1' ? ' • Tuần ' + schoolWeek : ''}`,
+    ];
+    if (primary.length) {
+      const pHead = primary[0].group_label || store.settings.primary_group_title;
+      const lines = [`🏫 ${pHead} (${primary.length}):`];
+      primary.forEach((e) => {
+        const pTag = e.period_label && e.period_label !== 'Lịch tuần' ? `${e.period_label}: ` : '';
+        lines.push(`• ${e.start} ${pTag}${e.title}`);
+      });
+      notifBlocks.push(lines.join('\n'));
+    }
+    if (secondary.length) {
+      const sHead = secondary[0].group_label || store.settings.secondary_group_title;
+      const lines = [`📐 ${sHead} (${secondary.length}):`];
+      secondary.forEach((e) => {
+        const rng = e.end ? `${e.start}-${e.end}` : e.start;
+        lines.push(`• ${rng}: ${e.title}`);
+      });
+      notifBlocks.push(lines.join('\n'));
+    }
+    if (personal.length) {
+      const lines = [`📌 Việc riêng (${personal.length}):`];
+      personal.forEach((e) => lines.push(`• ${e.start}: ${e.title}`));
+      notifBlocks.push(lines.join('\n'));
+    }
+    if (!events.length) {
+      notifBlocks.push('🌿 Hôm nay chưa có lịch nhắc nào.');
+    }
+    const lockscreen_summary = notifBlocks.join('\n\n');
+
+    // Lời đọc giọng nói Tiếng Việt súc tích, đi thẳng vào lời nhắc
+    const speechParts = [
+      `${short_greeting} ${wname} ngày ${dt.getDate()} tháng ${dt.getMonth() + 1}. ${insp.quote.quote}`,
+    ];
+    if (!events.length) {
+      speechParts.push('Hôm nay chưa có công việc nào trong lịch nhắc.');
+    } else {
+      const activePrimary = primary.filter((e) => !e.completed);
+      if (activePrimary.length) {
+        const txt = activePrimary.map((e) => `lúc ${e.start.replace(':', ' giờ ')} ${e.period_label} ${e.title}`).join('; ');
+        speechParts.push(`Lịch chính gồm ${activePrimary.length} mục: ${txt}.`);
+      }
+      if (transition_gap && transition_gap.minutes > 0) {
+        speechParts.push(`Nghỉ chuyển ca ${transition_gap.minutes} phút.`);
+      }
+      const activeSec = secondary.filter((e) => !e.completed);
+      if (activeSec.length) {
+        const txt = activeSec.map((e) => `lúc ${e.start.replace(':', ' giờ ')} ${e.title}`).join('; ');
+        speechParts.push(`Lịch trung tâm chiều tối gồm ${activeSec.length} ca: ${txt}.`);
+      }
+      const activePer = personal.filter((e) => !e.completed);
+      if (activePer.length) {
+        const txt = activePer.map((e) => `lúc ${e.start.replace(':', ' giờ ')} ${e.title}`).join('; ');
+        speechParts.push(`Việc riêng có: ${txt}.`);
+      }
+    }
+
+    return {
+      date: isoDate,
+      weekday: wday,
+      weekday_name: wname,
+      day: dt.getDate(),
+      month: dt.getMonth() + 1,
+      year: dt.getFullYear(),
+      school_week: schoolWeek,
+      short_greeting,
+      lunar: insp.lunar,
+      quote: insp.quote,
+      lucky: insp.lucky,
+      events,
+      groups: { primary, secondary, personal, transition_gap },
+      counts: {
+        primary: primary.length,
+        secondary: secondary.length,
+        personal: personal.length,
+        total: events.length,
+      },
+      lockscreen_summary,
+      morning_speech: speechParts.join(' '),
+    };
+  }
+
+  function getBootstrapData(isoDate) {
+    const targetIso = isoDate || formatISODate(new Date());
+    const day = buildDayBundle(targetIso);
+    const dt = parseISODate(targetIso);
+    const wday = jsDateToWeekdayMonday0(dt);
+    const monday = new Date(dt.getFullYear(), dt.getMonth(), dt.getDate() - wday);
+    const todayStr = formatISODate(new Date());
+
+    const week_strip = [];
+    const shortLabels = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i);
+      const dIso = formatISODate(d);
+      const b = buildDayBundle(dIso);
+      week_strip.push({
+        date: dIso,
+        day: d.getDate(),
+        month: d.getMonth() + 1,
+        lunar_day: b.lunar.day,
+        lunar_month: b.lunar.month,
+        weekday: i,
+        short_label: shortLabels[i],
+        is_today: dIso === todayStr,
+        primary_count: b.counts.primary,
+        secondary_count: b.counts.secondary,
+        personal_count: b.counts.personal,
+        total_count: b.counts.total,
+      });
+    }
+
+    const upcoming_tasks = [...store.tasks]
+      .filter((t) => t.task_date >= todayStr)
+      .sort((a, b) => (a.task_date + a.start_time).localeCompare(b.task_date + b.start_time));
+
+    return {
+      settings: { ...store.settings },
+      day,
+      week_strip,
+      upcoming_tasks,
+    };
+  }
+
+  function getMonthData(year, month) {
+    const first = new Date(year, month - 1, 1);
+    const wday = jsDateToWeekdayMonday0(first);
+    const startGrid = new Date(year, month - 1, 1 - wday);
+    const todayStr = formatISODate(new Date());
+    const cells = [];
+
+    for (let i = 0; i < 42; i++) {
+      const d = new Date(startGrid.getFullYear(), startGrid.getMonth(), startGrid.getDate() + i);
+      const iso = formatISODate(d);
+      const b = buildDayBundle(iso);
+      cells.push({
+        date: iso,
+        day: d.getDate(),
+        month: d.getMonth() + 1,
+        in_month: d.getMonth() + 1 === month,
+        is_today: iso === todayStr,
+        lunar_day: b.lunar.day,
+        lunar_month: b.lunar.month,
+        school_week: b.school_week,
+        counts: b.counts,
+      });
+    }
+    return { year, month, cells };
+  }
+
+  // ==================== CRUD THAO TÁC DỮ LIỆU CỤC BỘ ====================
+  function saveOnboarding({ display_name, occupation, age }) {
+    const isTeacher = /giáo viên|giảng viên|dạy|sư phạm/i.test(occupation || '');
+    store.settings.onboarded = '1';
+    store.settings.display_name = display_name;
+    store.settings.occupation = occupation || 'Tự do';
+    store.settings.age = String(age || '');
+    store.settings.show_school_week = isTeacher ? '1' : '0';
+    store.settings.primary_group_title = isTeacher ? 'Lịch Dạy Ở Trường / Chính Khóa' : 'Công Việc Chính / Ban Ngày';
+    store.settings.secondary_group_title = isTeacher ? 'Lịch Dạy Thêm Toán Ở Trung Tâm' : 'Ca Chiều Tối / Công Việc Phụ';
+    saveStore();
+  }
+
+  function updateSettings(partial) {
+    store.settings = { ...store.settings, ...partial };
+    saveStore();
+  }
+
+  function resetToBlankApp() {
+    store = createDefaultStore();
+    saveStore();
+  }
+
+  function addWeeklyItem(item) {
+    const gtype = item.group_type || 'primary';
+    const defLabel = gtype === 'secondary' ? store.settings.secondary_group_title : store.settings.primary_group_title;
+    store.weekly.push({
+      id: store.nextWeeklyId++,
+      weekday: Number(item.weekday || 0),
+      group_type: gtype,
+      group_label: item.group_label || defLabel,
+      period_label: item.period_label || '',
+      start_time: item.start_time || '07:30',
+      end_time: item.end_time || '',
+      title: item.title,
+      location: item.location || '',
+      subtitle: item.subtitle || '',
+      ppct_grade: Number(item.ppct_grade || 0),
+      ppct_order: Number(item.ppct_order || 0),
+      remind_30m: true,
+    });
+    saveStore();
+  }
+
+  function deleteWeeklyItem(id) {
+    store.weekly = store.weekly.filter((w) => w.id !== Number(id));
+    saveStore();
+  }
+
+  function addCustomTask(item) {
+    store.tasks.push({
+      id: store.nextTaskId++,
+      title: item.title,
+      task_date: item.task_date || formatISODate(new Date()),
+      start_time: item.start_time || '08:00',
+      end_time: item.end_time || '',
+      category: item.category || 'primary',
+      location: item.location || '',
+      notes: item.notes || '',
+      remind_1day: item.remind_1day !== false,
+      remind_30m: item.remind_30m !== false,
+      remind_morning: true,
+      completed: false,
+    });
+    saveStore();
+  }
+
+  function toggleCustomTask(id) {
+    const t = store.tasks.find((x) => x.id === Number(id));
+    if (t) {
+      t.completed = !t.completed;
+      saveStore();
+    }
+  }
+
+  function deleteCustomTask(id) {
+    store.tasks = store.tasks.filter((x) => x.id !== Number(id));
+    saveStore();
+  }
+
+  // ==================== ĐỌC & XUẤT FILE EXCEL (.XLSX) OFFLINE BẰNG SHEETJS ====================
+  function parseWeekdayCell(val) {
+    const s = String(val ?? '').trim().toLowerCase();
+    if (['2', 't2', 'thứ 2', 'thu 2', 'thứ hai', 'thu hai'].includes(s)) return 0;
+    if (['3', 't3', 'thứ 3', 'thu 3', 'thứ ba', 'thu ba'].includes(s)) return 1;
+    if (['4', 't4', 'thứ 4', 'thu 4', 'thứ tư', 'thu tu'].includes(s)) return 2;
+    if (['5', 't5', 'thứ 5', 'thu 5', 'thứ năm', 'thu nam'].includes(s)) return 3;
+    if (['6', 't6', 'thứ 6', 'thu 6', 'thứ sáu', 'thu sau'].includes(s)) return 4;
+    if (['7', 't7', 'thứ 7', 'thu 7', 'thứ bảy', 'thu bay'].includes(s)) return 5;
+    if (['cn', '8', 'chủ nhật', 'chu nhat'].includes(s)) return 6;
+    return 0;
+  }
+
+  function parseGroupType(val) {
+    const s = String(val ?? '').trim().toLowerCase();
+    if (/trung tâm|trung tam|dạy thêm|day them|secondary|phụ|phu|tối|toi|toán|toan/.test(s)) return 'secondary';
+    if (/cá nhân|ca nhan|personal|riêng|rieng/.test(s)) return 'personal';
+    return 'primary';
+  }
+
+  function parseTimeCell(val, fallback = '07:30') {
+    if (val === null || val === undefined || String(val).trim() === '') return fallback;
+    if (typeof val === 'number' && val < 1 && val >= 0) {
+      const totalMins = Math.round(val * 24 * 60);
+      const h = Math.floor(totalMins / 60);
+      const m = totalMins % 60;
+      return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+    }
+    const s = String(val).trim().replace(/[hH]/g, ':');
+    if (s.includes(':')) {
+      const [p1, p2] = s.split(':');
+      const h = parseInt(p1, 10);
+      const m = parseInt((p2 || '0').slice(0, 2), 10) || 0;
+      if (!isNaN(h)) return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+    }
+    return fallback;
+  }
+
+  async function importScheduleFileOffline(file, mode = 'replace') {
+    const name = (file.name || '').toLowerCase();
+    if (name.endsWith('.json')) {
+      const txt = await file.text();
+      const parsed = JSON.parse(txt);
+      if (parsed.profile_and_settings) {
+        store.settings = {
+          ...store.settings,
+          ...parsed.profile_and_settings,
+          onboarded: '1',
+        };
+      }
+      applyImportedRecords(parsed.weekly || [], parsed.tasks || [], mode);
+      return {
+        weekly_imported: (parsed.weekly || []).length,
+        tasks_imported: (parsed.tasks || []).length,
+        restored_profile: parsed.profile_and_settings?.display_name || '',
+      };
+    }
+
+    if (!global.XLSX) throw new Error('Thư viện đọc Excel đang khởi tạo, vui lòng thử lại.');
+    const buf = await file.arrayBuffer();
+    const wb = global.XLSX.read(buf, { type: 'array' });
+
+    const weeklyOut = [];
+    const tasksOut = [];
+
+    const sheet1Name = wb.SheetNames.includes('Lich_Co_Dinh_Tuan') ? 'Lich_Co_Dinh_Tuan' : wb.SheetNames[0];
+    const rows1 = global.XLSX.utils.sheet_to_json(wb.Sheets[sheet1Name], { header: 1, defval: '' });
+
+    for (let i = 1; i < rows1.length; i++) {
+      const r = rows1[i];
+      if (!r || r.length === 0) continue;
+      const c0 = String(r[0] || '').trim().toLowerCase();
+      if (!c0 || c0 === 'thứ' || c0 === 'thu' || c0.includes('bảng 1')) continue;
+      const title = String(r[6] || '').trim();
+      if (!title) continue;
+
+      const gtype = parseGroupType(r[1]);
+      const defLabel = gtype === 'secondary' ? 'Dạy thêm / Trung tâm' : 'Trường / Công việc chính';
+      weeklyOut.push({
+        weekday: parseWeekdayCell(r[0]),
+        group_type: gtype,
+        group_label: String(r[2] || '').trim() || defLabel,
+        period_label: String(r[3] || '').trim(),
+        start_time: parseTimeCell(r[4], '07:00'),
+        end_time: parseTimeCell(r[5], ''),
+        title,
+        location: String(r[7] || '').trim(),
+        subtitle: String(r[8] || '').trim(),
+        ppct_grade: parseInt(r[9], 10) || 0,
+        ppct_order: parseInt(r[10], 10) || 0,
+      });
+    }
+
+    if (wb.SheetNames.includes('Cong_Viec_Theo_Ngay')) {
+      const rows2 = global.XLSX.utils.sheet_to_json(wb.Sheets['Cong_Viec_Theo_Ngay'], { header: 1, defval: '' });
+      for (let i = 1; i < rows2.length; i++) {
+        const r = rows2[i];
+        if (!r || r.length === 0) continue;
+        const c0 = String(r[0] || '').trim().toLowerCase();
+        if (!c0 || c0.includes('ngày') || c0.includes('bảng 2')) continue;
+        const title = String(r[4] || '').trim();
+        if (!title) continue;
+        tasksOut.push({
+          task_date: String(r[0]).trim().slice(0, 10),
+          start_time: parseTimeCell(r[1], '08:00'),
+          end_time: parseTimeCell(r[2], ''),
+          category: parseGroupType(r[3]),
+          title,
+          location: String(r[5] || '').trim(),
+          notes: String(r[6] || '').trim(),
+          remind_1day: !/không|khong|0|no|false/i.test(String(r[7] || 'Có')),
+          remind_30m: !/không|khong|0|no|false/i.test(String(r[8] || 'Có')),
+        });
+      }
+    }
+
+    applyImportedRecords(weeklyOut, tasksOut, mode);
+    return { weekly_imported: weeklyOut.length, tasks_imported: tasksOut.length };
+  }
+
+  function applyImportedRecords(weeklyList, tasksList, mode) {
+    if (mode === 'replace') {
+      store.weekly = [];
+    }
+    for (const w of weeklyList) {
+      store.weekly.push({
+        id: store.nextWeeklyId++,
+        ...w,
+        remind_30m: true,
+      });
+    }
+    for (const t of tasksList) {
+      store.tasks.push({
+        id: store.nextTaskId++,
+        ...t,
+        remind_morning: true,
+        completed: false,
+      });
+    }
+    saveStore();
+  }
+
+  async function exportCurrentScheduleXlsx() {
+    if (!global.XLSX) return;
+    const wb = global.XLSX.utils.book_new();
+    const disp = store.settings.display_name || 'Ca_Nhan';
+
+    const aoa1 = [
+      [`FILE CẬP NHẬT LỊCH — ${disp} (Sửa file này rồi nạp lại lên App khi đổi lịch)`],
+      ['Thứ', 'Nhóm lịch', 'Tên đơn vị / Nhóm', 'Tiết / Ca', 'Giờ bắt đầu', 'Giờ kết thúc', 'Nội dung / Lớp dạy', 'Địa điểm', 'Chi tiết / Phòng / Ghi chú', 'Khối PPCT', 'Tiết thứ'],
+    ];
+    for (const w of store.weekly) {
+      const gVi = w.group_type === 'secondary' ? 'Trung tâm / Dạy thêm' : (w.group_type === 'personal' ? 'Cá nhân' : 'Trường / Công việc chính');
+      aoa1.push([
+        WEEKDAY_NAMES_VI[w.weekday] || 'Thứ Hai',
+        gVi,
+        w.group_label || '',
+        w.period_label || '',
+        w.start_time || '',
+        w.end_time || '',
+        w.title || '',
+        w.location || '',
+        w.subtitle || '',
+        w.ppct_grade || '',
+        w.ppct_order || '',
+      ]);
+    }
+    const ws1 = global.XLSX.utils.aoa_to_sheet(aoa1);
+    global.XLSX.utils.book_append_sheet(wb, ws1, 'Lich_Co_Dinh_Tuan');
+
+    const aoa2 = [
+      ['BẢNG 2: CÔNG VIỆC ĐẶT TRƯỚC THEO NGÀY'],
+      ['Ngày (YYYY-MM-DD)', 'Giờ bắt đầu', 'Giờ kết thúc', 'Nhóm lịch', 'Nội dung công việc', 'Địa điểm', 'Ghi chú', 'Nhắc trước 1 ngày', 'Nhắc trước 30 phút'],
+    ];
+    for (const t of store.tasks) {
+      aoa2.push([
+        t.task_date,
+        t.start_time,
+        t.end_time || '',
+        t.category === 'secondary' ? 'Trung tâm / Dạy thêm' : 'Trường / Công việc chính',
+        t.title,
+        t.location || '',
+        t.notes || '',
+        t.remind_1day ? 'Có' : 'Không',
+        t.remind_30m ? 'Có' : 'Không',
+      ]);
+    }
+    const ws2 = global.XLSX.utils.aoa_to_sheet(aoa2);
+    global.XLSX.utils.book_append_sheet(wb, ws2, 'Cong_Viec_Theo_Ngay');
+
+    const wbOut = global.XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+    const blob = new Blob([wbOut], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    const cleanName = disp.replace(/\s+/g, '_');
+    await global.NativeBridge.exportFile(`File_Cap_Nhat_Lich_${cleanName}.xlsx`, blob);
+  }
+
+  async function exportCalendarIcs(daysAhead = 35) {
+    const esc = (s) => String(s || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
+    const disp = store.settings.display_name || 'Cá Nhân';
+    const [mH, mM] = (store.settings.morning_time || '06:00').split(':').map(Number);
+    const advMin = Number(store.settings.advance_minutes || 30);
+
+    const lines = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//Lich Nhac Viec Beta//VI',
+      'CALSCALE:GREGORIAN',
+      'METHOD:PUBLISH',
+      `X-WR-CALNAME:${esc('Lịch Nhắc Việc - ' + disp)}`,
+      'X-WR-TIMEZONE:Asia/Ho_Chi_Minh',
+    ];
+
+    const today = new Date();
+    const stamp = new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+
+    for (let offset = 0; offset <= daysAhead; offset++) {
+      const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + offset);
+      const iso = formatISODate(d);
+      const bundle = buildDayBundle(iso);
+      if (bundle.counts.total === 0) continue;
+      const ymd = iso.replace(/-/g, '');
+
+      const mStart = `${ymd}T${String(mH).padStart(2, '0')}${String(mM).padStart(2, '0')}00`;
+      const mEndM = (mM + 15) % 60;
+      const mEndH = mH + Math.floor((mM + 15) / 60);
+      const mEnd = `${ymd}T${String(mEndH).padStart(2, '0')}${String(mEndM).padStart(2, '0')}00`;
+
+      lines.push(
+        'BEGIN:VEVENT',
+        `UID:morning-${ymd}@lnv.beta`,
+        `DTSTAMP:${stamp}`,
+        `DTSTART;TZID=Asia/Ho_Chi_Minh:${mStart}`,
+        `DTEND;TZID=Asia/Ho_Chi_Minh:${mEnd}`,
+        `SUMMARY:${esc(`🌅 Lịch hôm nay (${bundle.counts.total} mục)`)}`,
+        `DESCRIPTION:${esc(bundle.lockscreen_summary)}`,
+        'BEGIN:VALARM',
+        'TRIGGER:PT0M',
+        'ACTION:DISPLAY',
+        `DESCRIPTION:${esc(bundle.lockscreen_summary)}`,
+        'END:VALARM',
+        'END:VEVENT'
+      );
+
+      for (const ev of bundle.events) {
+        const [sh, sm] = ev.start.split(':').map(Number);
+        let eh = sh, em = sm + 45;
+        if (ev.end && ev.end.includes(':')) {
+          [eh, em] = ev.end.split(':').map(Number);
+        } else {
+          eh = sh + Math.floor(em / 60);
+          em = em % 60;
+        }
+        const dtS = `${ymd}T${String(sh).padStart(2, '0')}${String(sm).padStart(2, '0')}00`;
+        const dtE = `${ymd}T${String(eh).padStart(2, '0')}${String(em).padStart(2, '0')}00`;
+        const pfx = ev.group_type === 'secondary' ? '📐' : (ev.group_type === 'primary' ? '🏫' : '📌');
+        const sum = `${pfx} ${ev.title}`;
+
+        lines.push(
+          'BEGIN:VEVENT',
+          `UID:${ev.id}@lnv.beta`,
+          `DTSTAMP:${stamp}`,
+          `DTSTART;TZID=Asia/Ho_Chi_Minh:${dtS}`,
+          `DTEND;TZID=Asia/Ho_Chi_Minh:${dtE}`,
+          `SUMMARY:${esc(sum)}`,
+          `LOCATION:${esc(ev.location)}`,
+          `DESCRIPTION:${esc((ev.group_label || '') + '\n' + (ev.subtitle || ''))}`,
+          'BEGIN:VALARM',
+          `TRIGGER:-PT${advMin}M`,
+          'ACTION:DISPLAY',
+          `DESCRIPTION:${esc(`Còn ${advMin} phút: ${sum}`)}`,
+          'END:VALARM'
+        );
+
+        if (ev.kind === 'custom' && ev.remind_1day) {
+          lines.push(
+            'BEGIN:VALARM',
+            'TRIGGER:-P1D',
+            'ACTION:DISPLAY',
+            `DESCRIPTION:${esc(`Nhắc trước 1 ngày: Ngày mai ${ev.start} - ${ev.title}`)}`,
+            'END:VALARM'
+          );
+        }
+        lines.push('END:VEVENT');
+      }
+    }
+
+    lines.push('END:VCALENDAR');
+    const blob = new Blob([lines.join('\r\n')], { type: 'text/calendar;charset=utf-8' });
+    await global.NativeBridge.exportFile('Lich_Nhac_Viec.ics', blob);
+  }
+
+  /**
+   * Kiểm tra nhắc việc theo thời gian thực khi ứng dụng đang mở trên trình duyệt / PWA
+   */
+  function checkDueRemindersForeground() {
+    if (store.settings.onboarded !== '1') return [];
+    const now = new Date();
+    const todayStr = formatISODate(now);
+    const hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    const advMin = Number(store.settings.advance_minutes || 30);
+    const due = [];
+
+    const bundle = buildDayBundle(todayStr);
+
+    if (hhmm === store.settings.morning_time && bundle.counts.total > 0) {
+      const key = `morn_${todayStr}_${hhmm}`;
+      if (!store.firedKeys[key]) {
+        store.firedKeys[key] = Date.now();
+        due.push({
+          title: `🌅 Lịch nhắc hôm nay (${bundle.counts.total} mục)`,
+          body: bundle.lockscreen_summary,
+          speech: bundle.morning_speech,
+        });
+      }
+    }
+
+    const nowMins = now.getHours() * 60 + now.getMinutes();
+    for (const ev of bundle.events) {
+      if (ev.completed || !ev.remind_30m) continue;
+      const remindMins = hhmmToMins(ev.start) - advMin;
+      if (nowMins === remindMins) {
+        const key = `adv_${ev.id}`;
+        if (!store.firedKeys[key]) {
+          store.firedKeys[key] = Date.now();
+          due.push({
+            title: `⏰ Còn ${advMin}p (${ev.start}): ${ev.title}`,
+            body: `${ev.group_label}\n${ev.subtitle || ev.location || ''}`,
+            speech: `Nhắc bạn: Còn ${advMin} phút nữa, lúc ${ev.start.replace(':', ' giờ ')}, có lịch ${ev.title}.`,
+          });
+        }
+      }
+    }
+
+    if (due.length > 0) saveStore();
+    return due;
+  }
+
+  global.LocalEngine = {
+    exportFullBackupJson,
+    getBootstrapData,
+    getMonthData,
+    buildDayBundle,
+    saveOnboarding,
+    updateSettings,
+    resetToBlankApp,
+    addWeeklyItem,
+    deleteWeeklyItem,
+    addCustomTask,
+    toggleCustomTask,
+    deleteCustomTask,
+    importScheduleFileOffline,
+    exportCurrentScheduleXlsx,
+    exportCalendarIcs,
+    checkDueRemindersForeground,
+    formatISODate,
+  };
+})(window);

@@ -1,0 +1,16 @@
+{
+  "appId": "vn.lichnhacviec.thongminh",
+  "appName": "Lịch Nhắc Việc",
+  "webDir": "www",
+  "bundledWebRuntime": false,
+  "server": {
+    "androidScheme": "https"
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_icon_config_sample",
+      "iconColor": "#059669",
+      "sound": "default"
+    }
+  }
+}
