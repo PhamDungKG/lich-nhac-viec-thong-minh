@@ -17,7 +17,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Lora:ital,wght@0,600;1,500;1,600&family=Playfair+Display:wght@700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="./css/styles.css?v=beta2" />
+  <link rel="stylesheet" href="./css/styles.css?v=beta3" />
 </head>
 <body>
   <!-- NỀN ÁNH SÁNG AURORA BAN MAI CHUYỂN ĐỘNG MƯỢT MÀ -->
@@ -108,7 +108,10 @@
       <!-- NỘI DUNG LỜI NHẮC TRONG NGÀY (TÁCH KHOẢNG CÁCH RÕ RÀNG TRƯỜNG VS TRUNG TÂM) -->
       <div class="reminders-heading-bar">
         <h2 id="dayRemindersTitle">📋 Nội dung lời nhắc hôm nay</h2>
-        <button id="btnQuickUploadTop" class="btn-outline" style="padding:5px 12px;font-size:0.78rem;">📂 Cập nhật từ File</button>
+        <div style="display:flex;gap:6px;">
+          <button id="btnQuickPhotoScanTop" class="btn-primary btn-gold" style="padding:5px 11px;font-size:0.78rem;">📸 Quét ảnh TKB</button>
+          <button id="btnQuickUploadTop" class="btn-outline" style="padding:5px 11px;font-size:0.78rem;">📂 File</button>
+        </div>
       </div>
 
       <div id="groupedScheduleContainer"></div>
@@ -133,8 +136,18 @@
       </div>
     </section>
 
-    <!-- ==================== VIEW 3: FILE CẬP NHẬT LỊCH OFFLINE ==================== -->
+    <!-- ==================== VIEW 3: QUÉT ẢNH LỊCH TUẦN & FILE CẬP NHẬT OFFLINE ==================== -->
     <section id="view-files" class="app-view" style="display:none;">
+      <div class="panel-card" style="border-color:rgba(245,158,11,0.45);background:linear-gradient(180deg, rgba(255,251,235,0.7) 0%, var(--surface-solid) 100%);">
+        <h2>📸 Thêm / Cập Nhật Lịch Tuần Bằng Ảnh Chụp</h2>
+        <p style="font-size:0.86rem;color:var(--text-secondary);margin-bottom:12px;">
+          Chụp ảnh tờ Thời khóa biểu giấy hoặc chọn ảnh chụp màn hình bảng lịch trên điện thoại — ứng dụng tự động đọc cột <strong>Thứ 2 → Chủ Nhật</strong> và khung giờ tiết/ca dạy, cho phép xem và sửa lại trước khi lưu:
+        </p>
+        <button type="button" id="btnOpenPhotoScanner" class="btn-primary btn-gold" style="width:100%;padding:12px;font-size:0.95rem;">
+          📷 Chụp Ảnh / Chọn Ảnh Thời Khóa Biểu Để Quét Lịch Tuần
+        </button>
+      </div>
+
       <div class="panel-card">
         <h2>📂 Sao Lưu (Backup), Khôi Phục & Cập Nhật Lịch (.json / .xlsx)</h2>
         <p style="font-size:0.86rem;color:var(--text-secondary);margin-bottom:12px;">
@@ -461,11 +474,108 @@
     </div>
   </div>
 
+  <!-- MODAL 4: QUÉT & CẬP NHẬT LỊCH TUẦN BẰNG ẢNH CHỤP -->
+  <div id="photoScanModal" class="modal-backdrop">
+    <div class="modal-card" style="max-width:620px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <h2 style="font-size:1.12rem;font-weight:800;">📸 Quét Lịch Tuần Từ Ảnh Chụp</h2>
+        <button id="btnClosePhotoScan" class="mini-btn">✕</button>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label>1. Chọn ảnh hoặc chụp ảnh bảng lịch *</label>
+          <input type="file" id="photoInput" accept="image/*" class="form-control" style="padding:7px;font-size:0.84rem;" />
+        </div>
+        <div class="form-group">
+          <label>2. Nhập vào khối lịch nào?</label>
+          <select id="photoTargetGroup" class="form-control">
+            <option value="primary">🏫 Khối 1: Lịch Trường / Công việc chính</option>
+            <option value="secondary">📐 Khối 2: Dạy thêm Trung tâm / Ca phụ</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- KHUNG CẮT VÙNG BẢNG THÔNG MINH -->
+      <div id="photoCropSection" style="display:none;">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+          <span style="font-size:0.79rem;font-weight:700;color:var(--text-secondary);">
+            ✂️ Kéo 4 góc vàng để khoanh đúng bảng lịch của bạn:
+          </span>
+          <div style="display:flex;gap:6px;">
+            <button type="button" id="btnRotatePhoto" class="btn-outline" style="padding:4px 10px;font-size:0.76rem;">↻ Xoay 90°</button>
+            <button type="button" id="btnFullCropPhoto" class="btn-outline" style="padding:4px 10px;font-size:0.76rem;">⤢ Toàn ảnh</button>
+          </div>
+        </div>
+
+        <div id="photoCropStage" class="photo-crop-stage">
+          <canvas id="photoPreviewCanvas"></canvas>
+          <div id="cropRectOverlay" class="crop-rect-overlay">
+            <span class="crop-handle nw" data-dir="nw"></span>
+            <span class="crop-handle ne" data-dir="ne"></span>
+            <span class="crop-handle sw" data-dir="sw"></span>
+            <span class="crop-handle se" data-dir="se"></span>
+          </div>
+        </div>
+
+        <details style="margin:8px 0 10px;font-size:0.8rem;">
+          <summary style="cursor:pointer;font-weight:700;color:var(--emerald-700);">
+            ✨ Nâng cao: Dùng AI Vision (Gemini Flash) cho ảnh chụp nghiêng / chữ viết tay (Tùy chọn)
+          </summary>
+          <div style="margin-top:7px;background:var(--surface-soft);padding:10px;border-radius:11px;border:1px solid var(--border-color);">
+            <input type="password" id="geminiApiKeyInput" class="form-control" placeholder="Dán Gemini API Key miễn phí (Bỏ trống = Quét OCR trực tiếp trên máy)" style="font-size:0.82rem;padding:8px;" />
+            <p style="font-size:0.73rem;color:var(--text-muted);margin-top:4px;">
+              Mặc định ứng dụng tự quét bảng Tiếng Việt miễn phí trên máy không cần khóa. Nếu dán khóa Gemini (lấy miễn phí tại <code>aistudio.google.com/apikey</code>), AI sẽ đọc chính xác cả ảnh chụp giấy nghiêng.
+            </p>
+          </div>
+        </details>
+
+        <button type="button" id="btnRunPhotoScan" class="btn-primary btn-gold" style="width:100%;padding:11px;">
+          🔍 Bắt Đầu Đọc Lịch Tuần Trong Khung Đã Chọn
+        </button>
+      </div>
+
+      <!-- THANH TIẾN TRÌNH QUÉT -->
+      <div id="scanProgressWrap" class="scan-progress-wrap" style="display:none;">
+        <div id="scanProgressText" style="font-size:0.84rem;font-weight:700;color:var(--emerald-800);">Đang nhận diện bảng lịch...</div>
+        <div class="scan-progress-track">
+          <div id="scanProgressFill" class="scan-progress-fill"></div>
+        </div>
+      </div>
+
+      <!-- BẢNG DUYỆT & SỬA NHANH KẾT QUẢ TRƯỚC KHI LƯU -->
+      <div id="scannedReviewSection" style="display:none;margin-top:12px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+          <h3 style="font-size:0.95rem;font-weight:800;">✅ Kết quả đọc được (<span id="scannedCountNum">0</span> mục) — Kiểm tra / Sửa nhanh:</h3>
+          <button type="button" id="btnAddScannedRow" class="btn-outline" style="padding:4px 10px;font-size:0.76rem;">+ Thêm dòng</button>
+        </div>
+
+        <div id="scannedItemsTable" class="scanned-items-table"></div>
+
+        <div class="form-group" style="margin-top:8px;">
+          <label>Chế độ cập nhật vào lịch tuần</label>
+          <select id="scannedSaveMode" class="form-control">
+            <option value="replace_group">🔄 Thay thế lịch cũ của riêng khối này (Giữ nguyên khối lịch còn lại)</option>
+            <option value="append">➕ Gộp thêm vào lịch tuần hiện có</option>
+            <option value="replace">🗑️ Thay thế toàn bộ lịch tuần của cả 2 khối</option>
+          </select>
+        </div>
+
+        <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:12px;">
+          <button type="button" id="btnCancelPhotoScan" class="btn-outline">Đóng</button>
+          <button type="button" id="btnSaveScannedSchedule" class="btn-primary btn-gold">💾 Lưu Vào Lịch Tuần</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- CÁC MODULE ĐỘC LẬP 100% OFFLINE (KHÔNG CẦN SERVER KHI ĐÓNG GÓI APK / AAB / IPA) -->
   <script src="./vendor/xlsx.full.min.js"></script>
-  <script src="./js/lunar-wisdom.js?v=beta2"></script>
-  <script src="./js/native-bridge.js?v=beta2"></script>
-  <script src="./js/local-engine.js?v=beta2"></script>
-  <script src="./js/app.js?v=beta2"></script>
+  <script src="./vendor/tesseract.min.js"></script>
+  <script src="./js/lunar-wisdom.js?v=beta3"></script>
+  <script src="./js/native-bridge.js?v=beta3"></script>
+  <script src="./js/local-engine.js?v=beta3"></script>
+  <script src="./js/image-schedule-scanner.js?v=beta3"></script>
+  <script src="./js/app.js?v=beta3"></script>
 </body>
 </html>

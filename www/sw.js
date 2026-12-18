@@ -1,24 +1,33 @@
-const CACHE_NAME = 'lich-nhac-viec-beta-v2';
+const CACHE_NAME = 'lich-nhac-viec-beta-v3';
 const OFFLINE_ASSETS = [
   './',
   './index.html',
   './manifest.json',
   './privacy.html',
-  './css/styles.css?v=beta2',
+  './css/styles.css?v=beta3',
   './vendor/xlsx.full.min.js',
-  './js/lunar-wisdom.js?v=beta2',
-  './js/native-bridge.js?v=beta2',
-  './js/local-engine.js?v=beta2',
-  './js/app.js?v=beta2',
+  './vendor/tesseract.min.js',
+  './js/lunar-wisdom.js?v=beta3',
+  './js/native-bridge.js?v=beta3',
+  './js/local-engine.js?v=beta3',
+  './js/image-schedule-scanner.js?v=beta3',
+  './js/app.js?v=beta3',
   './assets/icon-192.png',
   './assets/icon-512.png',
+  './assets/lucky/lucky_maivang.jpg',
+  './assets/lucky/lucky_sailboat.jpg',
   './assets/lucky/lucky_lotus.jpg',
   './assets/lucky/lucky_koi.jpg',
-  './assets/lucky/sailboat.svg',
-  './assets/lucky/maivang.svg',
-  './assets/lucky/crane.svg',
-  './assets/lucky/clover.svg',
-  './assets/lucky/bamboo.svg'
+  './assets/lucky/lucky_tunghac.jpg',
+  './assets/lucky/lucky_clover.jpg',
+  './assets/lucky/lucky_trucdang.jpg',
+  './assets/lucky/lucky_04_blossom.jpg',
+  './assets/lucky/lucky_05_mountains.jpg',
+  './assets/lucky/lucky_06_oceansunrise.jpg',
+  './assets/lucky/lucky_07_waterfall.jpg',
+  './assets/lucky/lucky_08_sunflower.jpg',
+  './assets/lucky/lucky_11_goldensunrise.jpg',
+  './assets/lucky/lucky_14_dawnflight.jpg'
 ];
 
 self.addEventListener('install', (event) => {

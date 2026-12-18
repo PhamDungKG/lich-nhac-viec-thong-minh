@@ -615,14 +615,22 @@
     return { weekly_imported: weeklyOut.length, tasks_imported: tasksOut.length };
   }
 
-  function applyImportedRecords(weeklyList, tasksList, mode) {
+  function applyImportedRecords(weeklyList, tasksList, mode, targetGroupType = null) {
     if (mode === 'replace') {
       store.weekly = [];
+    } else if (mode === 'replace_group' && targetGroupType) {
+      store.weekly = store.weekly.filter((w) => (w.group_type || 'primary') !== targetGroupType);
     }
+    const defLabelFor = (gt) =>
+      gt === 'secondary' ? store.settings.secondary_group_title : store.settings.primary_group_title;
+
     for (const w of weeklyList) {
+      const gt = w.group_type || targetGroupType || 'primary';
       store.weekly.push({
         id: store.nextWeeklyId++,
         ...w,
+        group_type: gt,
+        group_label: w.group_label || defLabelFor(gt),
         remind_30m: true,
       });
     }
@@ -635,6 +643,25 @@
       });
     }
     saveStore();
+  }
+
+  function applyScannedWeeklyItems(items, mode = 'replace_group', targetGroupType = 'primary', customGroupLabel = '') {
+    const cleaned = (items || []).map((it) => ({
+      weekday: Number(it.weekday ?? 0),
+      group_type: targetGroupType,
+      group_label: customGroupLabel || (targetGroupType === 'secondary' ? store.settings.secondary_group_title : store.settings.primary_group_title),
+      period_label: String(it.period_label || '').trim(),
+      start_time: String(it.start_time || '07:00').trim(),
+      end_time: String(it.end_time || '').trim(),
+      title: String(it.title || '').trim(),
+      location: String(it.location || '').trim(),
+      subtitle: String(it.subtitle || '').trim(),
+      ppct_grade: 0,
+      ppct_order: 0,
+    })).filter((x) => x.title.length > 0);
+
+    applyImportedRecords(cleaned, [], mode, targetGroupType);
+    return cleaned.length;
   }
 
   async function exportCurrentScheduleXlsx() {
@@ -846,6 +873,7 @@
     toggleCustomTask,
     deleteCustomTask,
     importScheduleFileOffline,
+    applyScannedWeeklyItems,
     exportCurrentScheduleXlsx,
     exportCalendarIcs,
     checkDueRemindersForeground,

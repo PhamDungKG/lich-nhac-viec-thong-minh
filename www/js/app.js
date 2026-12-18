@@ -263,13 +263,15 @@ function renderGroupedSchedule(day, settings) {
     empty.innerHTML = `
       <div style="font-size:2.3rem;margin-bottom:6px;">📝</div>
       <h3>Chưa có lời nhắc nào cho ${day.weekday_name} (${day.day}/${day.month})</h3>
-      <p>Bấm nút <strong>+ Thêm công việc của tôi</strong> để tạo lịch nhắc riêng, hoặc nạp <strong>File Cập Nhật Lịch (.xlsx)</strong> trực tiếp trên máy.</p>
+      <p>Bấm <strong>+ Thêm công việc</strong>, quét <strong>📸 Ảnh chụp Thời khóa biểu</strong>, hoặc nạp <strong>File (.xlsx / .json)</strong>.</p>
       <div class="blank-actions">
-        <button type="button" class="btn-primary btn-gold" id="btnEmptyAdd">+ Thêm công việc / lịch tuần</button>
-        <button type="button" class="btn-outline" id="btnEmptyImport">📂 Nạp File Cập Nhật Lịch (.xlsx)</button>
+        <button type="button" class="btn-primary btn-gold" id="btnEmptyPhotoScan">📸 Thêm lịch tuần bằng Ảnh chụp</button>
+        <button type="button" class="btn-primary" id="btnEmptyAdd">+ Thêm thủ công</button>
+        <button type="button" class="btn-outline" id="btnEmptyImport">📂 Nạp File (.xlsx / .json)</button>
       </div>
     `;
     container.appendChild(empty);
+    document.getElementById('btnEmptyPhotoScan').onclick = () => openPhotoScannerModal();
     document.getElementById('btnEmptyAdd').onclick = () => openAddModal();
     document.getElementById('btnEmptyImport').onclick = () => switchView('view-files');
     return;
@@ -476,6 +478,278 @@ function openAddModal() {
   modal.classList.add('open');
 }
 
+// ==================== QUÉT & CẬP NHẬT LỊCH TUẦN BẰNG ẢNH CHỤP ====================
+const photoState = {
+  img: null,
+  rotation: 0, // 0, 90, 180, 270
+  crop: { x: 0.02, y: 0.02, w: 0.96, h: 0.96 },
+  scannedRows: [],
+};
+
+function openPhotoScannerModal() {
+  const savedKey = localStorage.getItem('lnv_gemini_api_key') || '';
+  document.getElementById('geminiApiKeyInput').value = savedKey;
+  document.getElementById('photoScanModal').classList.add('open');
+}
+
+function getRotatedDimensions(img, rot) {
+  const swap = rot === 90 || rot === 270;
+  return {
+    w: swap ? img.naturalHeight : img.naturalWidth,
+    h: swap ? img.naturalWidth : img.naturalHeight,
+  };
+}
+
+function drawRotatedSourceToCanvas(img, rot, targetCanvas, maxDim = 0) {
+  const dims = getRotatedDimensions(img, rot);
+  let outW = dims.w;
+  let outH = dims.h;
+  if (maxDim > 0 && Math.max(outW, outH) > maxDim) {
+    const sc = maxDim / Math.max(outW, outH);
+    outW = Math.round(outW * sc);
+    outH = Math.round(outH * sc);
+  }
+  targetCanvas.width = outW;
+  targetCanvas.height = outH;
+  const ctx = targetCanvas.getContext('2d');
+  ctx.save();
+  ctx.translate(outW / 2, outH / 2);
+  ctx.rotate((rot * Math.PI) / 180);
+  const drawW = (rot === 90 || rot === 270) ? outH : outW;
+  const drawH = (rot === 90 || rot === 270) ? outW : outH;
+  ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
+  ctx.restore();
+}
+
+function updateCropOverlayDOM() {
+  const overlay = document.getElementById('cropRectOverlay');
+  const { x, y, w, h } = photoState.crop;
+  overlay.style.left = `${x * 100}%`;
+  overlay.style.top = `${y * 100}%`;
+  overlay.style.width = `${w * 100}%`;
+  overlay.style.height = `${h * 100}%`;
+}
+
+function getFullResCroppedCanvas() {
+  const fullCanvas = document.createElement('canvas');
+  drawRotatedSourceToCanvas(photoState.img, photoState.rotation, fullCanvas, 2200);
+  const sx = Math.round(photoState.crop.x * fullCanvas.width);
+  const sy = Math.round(photoState.crop.y * fullCanvas.height);
+  const sw = Math.max(40, Math.round(photoState.crop.w * fullCanvas.width));
+  const sh = Math.max(40, Math.round(photoState.crop.h * fullCanvas.height));
+
+  const cropped = document.createElement('canvas');
+  cropped.width = sw;
+  cropped.height = sh;
+  cropped.getContext('2d').drawImage(fullCanvas, sx, sy, sw, sh, 0, 0, sw, sh);
+  return cropped;
+}
+
+function renderScannedReviewRows() {
+  const wrap = document.getElementById('scannedItemsTable');
+  document.getElementById('scannedCountNum').textContent = photoState.scannedRows.length;
+  wrap.innerHTML = '';
+
+  const wOpts = ['Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy', 'Chủ Nhật'];
+
+  photoState.scannedRows.forEach((row, idx) => {
+    const div = document.createElement('div');
+    div.className = 'scanned-row';
+    const optionsHtml = wOpts
+      .map((label, wIdx) => `<option value="${wIdx}"${Number(row.weekday) === wIdx ? ' selected' : ''}>${label}</option>`)
+      .join('');
+
+    div.innerHTML = `
+      <select class="sr-wday">${optionsHtml}</select>
+      <div class="scanned-time-pair">
+        <input type="text" class="sr-start" value="${row.start_time || '07:00'}" placeholder="07:00" />
+        <span>-</span>
+        <input type="text" class="sr-end" value="${row.end_time || ''}" placeholder="07:45" />
+      </div>
+      <div class="sr-title-wrap">
+        <input type="text" class="sr-title" value="${(row.title || '').replace(/"/g, '&quot;')}" placeholder="Tên lớp / Công việc..." />
+      </div>
+      <button type="button" class="mini-btn sr-del" title="Xóa dòng này" style="width:30px;height:30px;">✕</button>
+    `;
+
+    div.querySelector('.sr-wday').onchange = (e) => { row.weekday = Number(e.target.value); };
+    div.querySelector('.sr-start').onchange = (e) => { row.start_time = e.target.value.trim(); };
+    div.querySelector('.sr-end').onchange = (e) => { row.end_time = e.target.value.trim(); };
+    div.querySelector('.sr-title').oninput = (e) => { row.title = e.target.value; };
+    div.querySelector('.sr-del').onclick = () => {
+      photoState.scannedRows.splice(idx, 1);
+      renderScannedReviewRows();
+    };
+    wrap.appendChild(div);
+  });
+}
+
+function initPhotoScannerEvents() {
+  const modal = document.getElementById('photoScanModal');
+  const closeFn = () => modal.classList.remove('open');
+  document.getElementById('btnClosePhotoScan').onclick = closeFn;
+  document.getElementById('btnCancelPhotoScan').onclick = closeFn;
+  document.getElementById('btnOpenPhotoScanner').onclick = openPhotoScannerModal;
+  document.getElementById('btnQuickPhotoScanTop').onclick = openPhotoScannerModal;
+
+  const previewCanvas = document.getElementById('photoPreviewCanvas');
+  const stage = document.getElementById('photoCropStage');
+
+  document.getElementById('photoInput').onchange = (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      photoState.img = img;
+      photoState.rotation = 0;
+      photoState.crop = { x: 0.02, y: 0.02, w: 0.96, h: 0.96 };
+      drawRotatedSourceToCanvas(img, 0, previewCanvas, 900);
+      document.getElementById('photoCropSection').style.display = 'block';
+      document.getElementById('scannedReviewSection').style.display = 'none';
+      updateCropOverlayDOM();
+    };
+    img.src = url;
+  };
+
+  document.getElementById('btnRotatePhoto').onclick = () => {
+    if (!photoState.img) return;
+    photoState.rotation = (photoState.rotation + 90) % 360;
+    drawRotatedSourceToCanvas(photoState.img, photoState.rotation, previewCanvas, 900);
+    photoState.crop = { x: 0.02, y: 0.02, w: 0.96, h: 0.96 };
+    updateCropOverlayDOM();
+  };
+
+  document.getElementById('btnFullCropPhoto').onclick = () => {
+    photoState.crop = { x: 0.01, y: 0.01, w: 0.98, h: 0.98 };
+    updateCropOverlayDOM();
+  };
+
+  // Kéo thả khung cắt bằng ngón tay trên điện thoại hoặc chuột trên máy tính
+  let dragMode = null;
+  let startPt = null;
+  let startCrop = null;
+
+  const overlay = document.getElementById('cropRectOverlay');
+  overlay.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    overlay.setPointerCapture(e.pointerId);
+    const rect = stage.getBoundingClientRect();
+    dragMode = e.target.dataset.dir || 'move';
+    startPt = { x: (e.clientX - rect.left) / rect.width, y: (e.clientY - rect.top) / rect.height };
+    startCrop = { ...photoState.crop };
+  });
+
+  overlay.addEventListener('pointermove', (e) => {
+    if (!dragMode) return;
+    const rect = stage.getBoundingClientRect();
+    const curX = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    const curY = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+    const dx = curX - startPt.x;
+    const dy = curY - startPt.y;
+    const minSize = 0.12;
+
+    let { x, y, w, h } = startCrop;
+    if (dragMode === 'move') {
+      x = Math.max(0, Math.min(1 - w, x + dx));
+      y = Math.max(0, Math.min(1 - h, y + dy));
+    } else {
+      if (dragMode.includes('w')) {
+        const nx = Math.max(0, Math.min(x + w - minSize, x + dx));
+        w = x + w - nx;
+        x = nx;
+      }
+      if (dragMode.includes('e')) {
+        w = Math.max(minSize, Math.min(1 - x, w + dx));
+      }
+      if (dragMode.includes('n')) {
+        const ny = Math.max(0, Math.min(y + h - minSize, y + dy));
+        h = y + h - ny;
+        y = ny;
+      }
+      if (dragMode.includes('s')) {
+        h = Math.max(minSize, Math.min(1 - y, h + dy));
+      }
+    }
+    photoState.crop = { x, y, w, h };
+    updateCropOverlayDOM();
+  });
+
+  const endDrag = () => { dragMode = null; };
+  overlay.addEventListener('pointerup', endDrag);
+  overlay.addEventListener('pointercancel', endDrag);
+
+  // Thực hiện Quét Ảnh Bảng Lịch
+  document.getElementById('btnRunPhotoScan').onclick = async () => {
+    if (!photoState.img) {
+      showToast('Vui lòng chọn ảnh Thời khóa biểu trước!');
+      return;
+    }
+    const groupType = document.getElementById('photoTargetGroup').value;
+    const apiKey = document.getElementById('geminiApiKeyInput').value.trim();
+    if (apiKey) localStorage.setItem('lnv_gemini_api_key', apiKey);
+
+    const progWrap = document.getElementById('scanProgressWrap');
+    const progText = document.getElementById('scanProgressText');
+    const progFill = document.getElementById('scanProgressFill');
+    progWrap.style.display = 'block';
+    progFill.style.width = '5%';
+
+    const onProg = (pct, msg) => {
+      progFill.style.width = `${pct}%`;
+      progText.textContent = msg;
+    };
+
+    try {
+      const croppedCanvas = getFullResCroppedCanvas();
+      let extracted = [];
+      if (apiKey) {
+        extracted = await window.ImageScheduleScanner.scanWithGeminiVision(croppedCanvas, apiKey, groupType, onProg);
+      } else {
+        extracted = await window.ImageScheduleScanner.scanWithLocalVietnameseOCR(croppedCanvas, groupType, onProg);
+      }
+      onProg(100, `Hoàn tất! Đã nhận diện ${extracted.length} mục lịch tuần.`);
+      photoState.scannedRows = extracted.length > 0 ? extracted : [
+        { weekday: 0, period_label: 'Tiết 1', start_time: '07:00', end_time: '07:45', title: '' },
+      ];
+      document.getElementById('scannedReviewSection').style.display = 'block';
+      renderScannedReviewRows();
+      if (extracted.length === 0) {
+        showToast('Ảnh hơi mờ hoặc chưa khoanh sát bảng — bạn có thể khoanh sát lại hoặc tự điền dòng bên dưới.');
+      }
+    } catch (err) {
+      showToast(`❌ Lỗi quét ảnh: ${err.message}`);
+    } finally {
+      setTimeout(() => { progWrap.style.display = 'none'; }, 1200);
+    }
+  };
+
+  document.getElementById('btnAddScannedRow').onclick = () => {
+    photoState.scannedRows.push({
+      weekday: 0,
+      period_label: '',
+      start_time: '07:00',
+      end_time: '07:45',
+      title: '',
+    });
+    renderScannedReviewRows();
+  };
+
+  document.getElementById('btnSaveScannedSchedule').onclick = () => {
+    const groupType = document.getElementById('photoTargetGroup').value;
+    const mode = document.getElementById('scannedSaveMode').value;
+    const count = window.LocalEngine.applyScannedWeeklyItems(photoState.scannedRows, mode, groupType);
+    if (count === 0) {
+      showToast('Chưa có dòng lịch nào có nội dung để lưu!');
+      return;
+    }
+    modal.classList.remove('open');
+    showToast(`🎉 Đã cập nhật ${count} mục từ ảnh chụp vào Lịch Tuần!`);
+    switchView('view-today');
+    loadDay(state.selectedDate, true);
+  };
+}
+
 async function runForegroundReminderTick() {
   const dueList = window.LocalEngine.checkDueRemindersForeground();
   for (const r of dueList) {
@@ -622,6 +896,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     btn.onclick = () => switchView(btn.dataset.view);
   });
   document.getElementById('btnQuickUploadTop').onclick = () => switchView('view-files');
+  initPhotoScannerEvents();
 
   // Lịch tháng
   document.getElementById('btnPrevMonth').onclick = () => {

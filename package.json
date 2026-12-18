@@ -1,6 +1,6 @@
 {
   "name": "lich-nhac-viec-thong-minh",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Ứng dụng Lịch Nhắc Việc Thông Minh Offline - Đọc lời nhắc Tiếng Việt & Cập nhật lịch qua Excel",
   "private": true,
   "scripts": {

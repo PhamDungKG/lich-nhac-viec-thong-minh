@@ -111,8 +111,11 @@ jobs:
 
           python3 - <<'PY'
           from pathlib import Path
+          import re
           gradle_path = Path("android/app/build.gradle")
           txt = gradle_path.read_text(encoding="utf-8")
+          txt = re.sub(r'versionCode\s+\d+', 'versionCode 2', txt)
+          txt = re.sub(r'versionName\s+"[^"]+"', 'versionName "1.1.0"', txt)
           signing_block = """
               signingConfigs {
                   release {

@@ -1446,3 +1446,126 @@ html, body {
   from { opacity: 0; transform: translateY(-16px); }
   to { opacity: 1; transform: translateY(0); }
 }
+
+
+/* ==================== QUÉT & CẮT ẢNH CHỤP LỊCH TUẦN ==================== */
+.photo-crop-stage {
+  position: relative;
+  width: 100%;
+  background: #071913;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1.5px solid var(--border-color);
+  touch-action: none;
+  user-select: none;
+  margin: 10px 0;
+}
+
+.photo-crop-stage canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.crop-rect-overlay {
+  position: absolute;
+  border: 2.5px solid #fbbf24;
+  box-shadow: 0 0 0 2000px rgba(3, 18, 13, 0.56);
+  cursor: move;
+  border-radius: 4px;
+}
+
+.crop-handle {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  background: #fbbf24;
+  border: 2.5px solid #053527;
+  border-radius: 50%;
+  z-index: 5;
+}
+
+.crop-handle.nw { top: -11px; left: -11px; cursor: nwse-resize; }
+.crop-handle.ne { top: -11px; right: -11px; cursor: nesw-resize; }
+.crop-handle.sw { bottom: -11px; left: -11px; cursor: nesw-resize; }
+.crop-handle.se { bottom: -11px; right: -11px; cursor: nwse-resize; }
+
+.scan-progress-wrap {
+  background: var(--surface-soft);
+  border: 1px solid var(--border-color);
+  border-radius: 14px;
+  padding: 12px 14px;
+  margin: 10px 0;
+}
+
+.scan-progress-track {
+  width: 100%;
+  height: 9px;
+  background: rgba(16, 185, 129, 0.16);
+  border-radius: 999px;
+  overflow: hidden;
+  margin-top: 7px;
+}
+
+.scan-progress-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #059669, #f59e0b);
+  border-radius: 999px;
+  transition: width 0.22s ease;
+}
+
+.scanned-items-table {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 320px;
+  overflow-y: auto;
+  padding-right: 3px;
+  margin: 10px 0;
+}
+
+.scanned-row {
+  display: grid;
+  grid-template-columns: 96px 124px 1fr 34px;
+  gap: 6px;
+  align-items: center;
+  background: var(--surface-soft);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  padding: 8px;
+}
+
+.scanned-row select,
+.scanned-row input {
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border-color);
+  background: var(--surface-solid);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.scanned-time-pair {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.scanned-time-pair input {
+  padding: 6px 4px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 520px) {
+  .scanned-row {
+    grid-template-columns: 1fr 1fr 34px;
+  }
+  .scanned-row .sr-title-wrap {
+    grid-column: 1 / -1;
+  }
+}
