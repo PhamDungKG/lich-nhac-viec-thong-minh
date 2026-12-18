@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Lịch Nhắc Việc" />
-  <title>Lịch Nhắc Việc Thông Minh — Bản Beta</title>
+  <title>Lịch Nhắc Việc Thông Minh</title>
 
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" href="./assets/icon-192.png" />
@@ -17,9 +17,12 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Lora:ital,wght@0,600;1,500;1,600&family=Playfair+Display:wght@700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="./css/styles.css?v=beta3" />
+  <link rel="stylesheet" href="./css/styles.css?v=beta4" />
 </head>
 <body>
+  <!-- LỚP KÍNH MỜ BẢO VỆ THANH TRẠNG THÁI IPHONE KHI CUỘN TRANG -->
+  <div class="ios-status-shield" aria-hidden="true"></div>
+
   <!-- NỀN ÁNH SÁNG AURORA BAN MAI CHUYỂN ĐỘNG MƯỢT MÀ -->
   <div class="aurora-bg">
     <div class="aurora-orb orb-1"></div>
@@ -35,11 +38,11 @@
         <div id="userAvatar" class="user-avatar" title="Chỉnh sửa hồ sơ">LN</div>
         <div class="user-greet-text">
           <h1 id="shortGreetingTitle">Chào ngày mới!</h1>
-          <p id="userProfileSub">Bản Beta Độc lập • Hoạt động 100% Offline</p>
+          <p id="userProfileSub">Hoạt động độc lập 100% Offline</p>
         </div>
       </div>
       <div class="header-actions">
-        <span id="platformModeBadge" class="beta-pill">BETA</span>
+        <span id="platformModeBadge" class="beta-pill">OFFLINE</span>
         <button id="btnTodayQuick" class="icon-btn" title="Về hôm nay">📅</button>
         <button id="btnEditProfileQuick" class="icon-btn" title="Đổi thông tin cá nhân">👤</button>
         <button id="btnThemeToggle" class="icon-btn" title="Đổi giao diện Sáng/Tối">🌙</button>
@@ -105,12 +108,12 @@
       <!-- DẢI 7 NGÀY TRONG TUẦN -->
       <div id="weekStrip" class="week-strip"></div>
 
-      <!-- NỘI DUNG LỜI NHẮC TRONG NGÀY (TÁCH KHOẢNG CÁCH RÕ RÀNG TRƯỜNG VS TRUNG TÂM) -->
+      <!-- NỘI DUNG LỜI NHẮC TRONG NGÀY (TÁCH KHOẢNG CÁCH RÕ RÀNG GIỮA CÁC KHỐI / NƠI DẠY) -->
       <div class="reminders-heading-bar">
-        <h2 id="dayRemindersTitle">📋 Nội dung lời nhắc hôm nay</h2>
-        <div style="display:flex;gap:6px;">
-          <button id="btnQuickPhotoScanTop" class="btn-primary btn-gold" style="padding:5px 11px;font-size:0.78rem;">📸 Quét ảnh TKB</button>
-          <button id="btnQuickUploadTop" class="btn-outline" style="padding:5px 11px;font-size:0.78rem;">📂 File</button>
+        <h2 id="dayRemindersTitle">📋 Lời nhắc hôm nay</h2>
+        <div class="heading-quick-btns">
+          <button id="btnQuickPhotoScanTop" class="btn-primary btn-gold btn-sm">📸 Quét TKB</button>
+          <button id="btnQuickUploadTop" class="btn-outline btn-sm">📂 File</button>
         </div>
       </div>
 
@@ -120,98 +123,107 @@
     <!-- ==================== VIEW 2: LỊCH THÁNG ==================== -->
     <section id="view-calendar" class="app-view" style="display:none;">
       <div class="panel-card">
-        <div style="display:flex;align-items:center;justify-content:space-between;">
-          <button id="btnPrevMonth" class="mini-btn">❮</button>
+        <div class="month-nav-header">
+          <button id="btnPrevMonth" class="mini-btn" aria-label="Tháng trước">❮</button>
           <h2 id="monthGridTitle" style="margin:0;">Tháng 12 / 2026</h2>
-          <button id="btnNextMonth" class="mini-btn">❯</button>
+          <button id="btnNextMonth" class="mini-btn" aria-label="Tháng sau">❯</button>
         </div>
         <div class="month-grid">
           <div class="month-head">T2</div><div class="month-head">T3</div><div class="month-head">T4</div>
           <div class="month-head">T5</div><div class="month-head">T6</div><div class="month-head">T7</div><div class="month-head">CN</div>
         </div>
         <div class="month-grid" id="monthGridCells"></div>
-        <p style="font-size:0.79rem;color:var(--text-muted);margin-top:10px;">
-          🟢 Lịch Trường / Chính &nbsp;|&nbsp; 🟡 Lịch Trung tâm / Dạy thêm &nbsp;|&nbsp; 🔴 Việc cá nhân đặt trước
-        </p>
+        <div class="calendar-legend-bar">
+          <span>🟢 Trường / Việc chính</span>
+          <span>🟡 Trung tâm / Ca phụ</span>
+          <span>🔴 Cơ sở khác / Việc riêng</span>
+        </div>
       </div>
     </section>
 
-    <!-- ==================== VIEW 3: QUÉT ẢNH LỊCH TUẦN & FILE CẬP NHẬT OFFLINE ==================== -->
+    <!-- ==================== VIEW 3: QUÉT ĐA ẢNH TKB & FILE CẬP NHẬT OFFLINE ==================== -->
     <section id="view-files" class="app-view" style="display:none;">
-      <div class="panel-card" style="border-color:rgba(245,158,11,0.45);background:linear-gradient(180deg, rgba(255,251,235,0.7) 0%, var(--surface-solid) 100%);">
-        <h2>📸 Thêm / Cập Nhật Lịch Tuần Bằng Ảnh Chụp</h2>
-        <p style="font-size:0.86rem;color:var(--text-secondary);margin-bottom:12px;">
-          Chụp ảnh tờ Thời khóa biểu giấy hoặc chọn ảnh chụp màn hình bảng lịch trên điện thoại — ứng dụng tự động đọc cột <strong>Thứ 2 → Chủ Nhật</strong> và khung giờ tiết/ca dạy, cho phép xem và sửa lại trước khi lưu:
+      <div class="panel-card panel-card-gold">
+        <h2>📸 Quét Ảnh TKB Nhiều Nơi & Gắn Đúng Ngày Tháng</h2>
+        <p class="panel-desc">
+          Tải lên <strong>1 hoặc nhiều ảnh TKB</strong> từ Trường học, Trung tâm, Cơ sở khác hay Lịch coi thi — tự động đọc mọi biểu mẫu (bảng dọc, bảng ngang, gộp ca, lịch theo ngày) và thêm vào đúng ngày tháng:
         </p>
-        <button type="button" id="btnOpenPhotoScanner" class="btn-primary btn-gold" style="width:100%;padding:12px;font-size:0.95rem;">
-          📷 Chụp Ảnh / Chọn Ảnh Thời Khóa Biểu Để Quét Lịch Tuần
+        <button type="button" id="btnOpenPhotoScanner" class="btn-primary btn-gold btn-full">
+          📷 Mở Trình Quét Nhiều Ảnh TKB Đa Biểu Mẫu
         </button>
       </div>
 
       <div class="panel-card">
-        <h2>📂 Sao Lưu (Backup), Khôi Phục & Cập Nhật Lịch (.json / .xlsx)</h2>
-        <p style="font-size:0.86rem;color:var(--text-secondary);margin-bottom:12px;">
-          Bộ cài ứng dụng là <strong>Lịch trắng 100%</strong>. Bạn có thể sao lưu toàn bộ lịch cá nhân ra tệp Backup (<code>.json</code> hoặc <code>.xlsx</code>) để cất giữ và khôi phục lại bất cứ lúc nào:
+        <h2>📂 Sao Lưu (Backup), Khôi Phục & File Excel (.json / .xlsx)</h2>
+        <p class="panel-desc">
+          Bộ cài ứng dụng là <strong>Lịch trắng 100%</strong>. Bạn có thể sao lưu toàn bộ lịch cá nhân ra tệp Backup (<code>.json</code> hoặc <code>.xlsx</code>) để cất giữ và nạp lại bất cứ lúc nào:
         </p>
 
-        <form id="importScheduleForm" style="background:var(--surface-soft);padding:14px;border-radius:15px;border:1.5px dashed var(--emerald-600);margin-bottom:14px;">
+        <form id="importScheduleForm" class="import-drop-form">
           <div class="form-group">
-            <label>1. Chọn File Backup (.json) hoặc File Cập Nhật Lịch (.xlsx)</label>
-            <input type="file" id="importFileInput" accept=".xlsx,.json" class="form-control" required />
+            <label>1. Chọn tệp Backup (.json) hoặc tệp Excel (.xlsx)</label>
+            <input type="file" id="importFileInput" accept=".xlsx,.json" class="sr-only-file" required />
+            <label for="importFileInput" class="file-drop-btn">
+              <span class="fdb-icon">📂</span>
+              <span class="fdb-texts">
+                <strong id="importFileNameLabel">Chạm để chọn tệp .json hoặc .xlsx</strong>
+                <small>Hỗ trợ khôi phục trọn gói Hồ sơ, Lịch tuần & Việc theo ngày</small>
+              </span>
+            </label>
           </div>
           <div class="form-group">
             <label>2. Chế độ khôi phục / cập nhật</label>
             <select id="importModeSelect" class="form-control">
-              <option value="replace">🔄 Thay thế bằng dữ liệu trong file (Khôi phục Backup / Đổi TKB mới)</option>
+              <option value="replace">🔄 Thay thế bằng dữ liệu trong tệp</option>
               <option value="append">➕ Gộp thêm vào lịch hiện tại</option>
             </select>
           </div>
-          <button type="submit" class="btn-primary btn-gold" style="width:100%;">♻️ Khôi Phục / Áp Dụng Lịch Ngay</button>
+          <button type="submit" class="btn-primary btn-gold btn-full">♻️ Khôi Phục / Áp Dụng Lịch Ngay</button>
         </form>
 
         <div class="action-grid">
           <div class="action-box">
             <div>
-              <h3 style="font-size:0.93rem;margin-bottom:4px;">💾 Sao Lưu Trọn Gói (.json)</h3>
-              <p style="font-size:0.81rem;color:var(--text-secondary);">Backup toàn bộ Hồ sơ, Cài đặt giờ nhắc, Lịch tuần & Việc đặt trước thành 1 file để sau này nạp lại.</p>
+              <h3>💾 Sao Lưu Trọn Gói (.json)</h3>
+              <p>Lưu toàn bộ Hồ sơ, Cài đặt giờ nhắc, Lịch các nơi & Việc đặt trước ra 1 tệp duy nhất.</p>
             </div>
-            <button type="button" id="btnExportFullBackupJson" class="btn-primary btn-gold">💾 Tải File Backup Đầy Đủ (.json)</button>
+            <button type="button" id="btnExportFullBackupJson" class="btn-primary btn-gold btn-full">💾 Tải File Backup (.json)</button>
           </div>
 
           <div class="action-box">
             <div>
-              <h3 style="font-size:0.93rem;margin-bottom:4px;">📥 Xuất Lịch Ra Excel (.xlsx)</h3>
-              <p style="font-size:0.81rem;color:var(--text-secondary);">Lưu bảng lịch hiện tại ra Excel <code>.xlsx</code> để chỉnh sửa trên máy tính khi đổi lịch.</p>
+              <h3>📥 Xuất Lịch Ra Excel (.xlsx)</h3>
+              <p>Lưu bảng lịch hiện tại ra Excel <code>.xlsx</code> để chỉnh sửa nhanh trên máy tính.</p>
             </div>
-            <button type="button" id="btnExportCurrentXlsx" class="btn-primary">📥 Xuất File Excel Hiện Tại (.xlsx)</button>
+            <button type="button" id="btnExportCurrentXlsx" class="btn-primary btn-full">📥 Xuất File Excel (.xlsx)</button>
           </div>
 
           <div class="action-box">
             <div>
-              <h3 style="font-size:0.93rem;margin-bottom:4px;">📄 File Mẫu Trắng (.xlsx)</h3>
-              <p style="font-size:0.81rem;color:var(--text-secondary);">Tải mẫu Excel trắng có sẵn cột hướng dẫn cho người dùng mới tự soạn lịch.</p>
+              <h3>📄 File Mẫu Trắng (.xlsx)</h3>
+              <p>Tải mẫu Excel trắng có sẵn cột hướng dẫn cho người mới tự soạn lịch.</p>
             </div>
-            <a href="./assets/presets/File_Mau_Cap_Nhat_Lich_Trang.xlsx" download="File_Mau_Cap_Nhat_Lich_Trang.xlsx" class="btn-outline">📄 Tải File Mẫu Trắng (.xlsx)</a>
+            <a href="./assets/presets/File_Mau_Cap_Nhat_Lich_Trang.xlsx" download="File_Mau_Cap_Nhat_Lich_Trang.xlsx" class="btn-outline btn-full">📄 Tải Mẫu Trắng (.xlsx)</a>
           </div>
         </div>
       </div>
 
       <div class="panel-card">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-          <h2 style="margin:0;">📌 Các Việc Đặt Lịch Trước (Nhắc trước 1 ngày & 30 phút)</h2>
-          <button id="btnAddFromFilesTab" class="btn-primary btn-gold" style="padding:7px 13px;font-size:0.82rem;">+ Thêm mới</button>
+        <div class="section-title-row">
+          <h2 style="margin:0;">📌 Lịch Theo Ngày Cụ Thể (Nhắc trước 1 ngày & 30p)</h2>
+          <button id="btnAddFromFilesTab" class="btn-primary btn-gold btn-sm">+ Thêm mới</button>
         </div>
         <div id="upcomingTasksList" class="timeline-list"></div>
       </div>
 
-      <div class="panel-card" style="border-color:rgba(220,38,38,0.28);">
+      <div class="panel-card panel-card-danger">
         <h2>🔄 Đặt Lại Về App Trắng Ban Đầu</h2>
-        <p style="font-size:0.84rem;color:var(--text-secondary);margin-bottom:10px;">
-          Xóa toàn bộ lịch trên thiết bị này để kiểm thử luồng người dùng mới tải App lần đầu từ CH Play / App Store:
+        <p class="panel-desc">
+          Xóa toàn bộ lịch trên thiết bị này để kiểm thử luồng người dùng mới tải ứng dụng lần đầu:
         </p>
-        <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
-          <button id="btnResetBlankApp" class="btn-outline" style="color:#dc2626;border-color:#fca5a5;">🗑️ Đặt lại App trắng từ đầu</button>
-          <a href="./privacy.html" target="_blank" class="btn-outline" style="font-size:0.8rem;">🛡️ Chính sách bảo mật (CH Play / App Store)</a>
+        <div class="btn-stack-mobile">
+          <button id="btnResetBlankApp" class="btn-outline btn-danger-outline">🗑️ Đặt lại App trắng từ đầu</button>
+          <a href="./privacy.html" target="_blank" class="btn-outline">🛡️ Chính sách bảo mật ứng dụng</a>
         </div>
       </div>
     </section>
@@ -220,8 +232,8 @@
     <section id="view-phone" class="app-view" style="display:none;">
       <div class="panel-card">
         <h2>📱 Xem Trước Màn Hình Thông Báo Điện Thoại</h2>
-        <p style="font-size:0.85rem;color:var(--text-secondary);">
-          Lịch chính và lịch trung tâm được tách khoảng cách rõ ràng ngay trên màn hình khóa điện thoại:
+        <p class="panel-desc">
+          Lịch dạy và công việc của từng nơi được tách khoảng cách rõ ràng ngay trên màn hình khóa:
         </p>
         <div class="phone-lockscreen-mockup">
           <div class="lock-clock" id="mockLockClock">06:00</div>
@@ -234,7 +246,7 @@
             <div id="mockNotifBody" class="ios-notif-body">...</div>
           </div>
         </div>
-        <div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:center;">
+        <div class="btn-stack-mobile">
           <button id="btnTestNotificationNow" class="btn-primary btn-gold">🔔 Bắn thử thông báo & Đọc lời ngay</button>
           <button id="btnEnableBrowserNotif" class="btn-outline">✅ Cấp quyền thông báo trên máy</button>
           <button id="btnExportIcsOffline" class="btn-primary">📅 Đồng bộ vào Lịch Điện Thoại (.ics)</button>
@@ -243,60 +255,64 @@
 
       <div class="panel-card">
         <h2>⚙️ Cài Đặt Giờ Nhắc & Cá Nhân Hóa</h2>
-        <form id="settingsForm" style="margin-top:10px;">
+        <form id="settingsForm" style="margin-top:12px;">
           <div class="form-row">
             <div class="form-group">
-              <label>🏫 Tên khối lịch chính (Nhóm 1)</label>
+              <label for="setPrimaryTitle">🏫 Tên khối lịch chính (Khối 1)</label>
               <input type="text" id="setPrimaryTitle" class="form-control" placeholder="VD: Lịch Dạy Ở Trường" />
             </div>
             <div class="form-group">
-              <label>📐 Tên khối lịch phụ / trung tâm (Nhóm 2)</label>
-              <input type="text" id="setSecondaryTitle" class="form-control" placeholder="VD: Dạy Thêm Toán Ở Trung Tâm" />
+              <label for="setSecondaryTitle">📐 Tên khối lịch phụ / Trung tâm (Khối 2)</label>
+              <input type="text" id="setSecondaryTitle" class="form-control" placeholder="VD: Dạy Thêm Ở Trung Tâm" />
             </div>
           </div>
+
           <div class="form-row">
             <div class="form-group">
-              <label>🌅 Giờ nhắc đầu buổi sáng</label>
+              <label for="setMorningTime">🌅 Giờ nhắc đầu buổi sáng</label>
               <input type="time" id="setMorningTime" class="form-control" value="06:00" />
             </div>
             <div class="form-group">
-              <label>⏰ Nhắc trước mỗi việc (phút)</label>
+              <label for="setAdvanceMin">⏰ Nhắc trước mỗi việc (phút)</label>
               <input type="number" id="setAdvanceMin" class="form-control" min="5" max="120" value="30" />
             </div>
           </div>
+
           <div class="form-row">
             <div class="form-group">
-              <label>🗓️ Giờ nhắc trước 1 ngày (tối hôm trước)</label>
+              <label for="setPrevDayTime">🗓️ Giờ nhắc trước 1 ngày (buổi tối)</label>
               <input type="time" id="setPrevDayTime" class="form-control" value="20:00" />
             </div>
             <div class="form-group">
-              <label>🎙️ Giọng đọc Tiếng Việt</label>
+              <label for="setVoiceName">🎙️ Giọng đọc Tiếng Việt</label>
               <select id="setVoiceName" class="form-control">
-                <option value="vi-VN-HoaiMyNeural">Giọng Nữ Truyền Cảm (Tiếng Việt)</option>
-                <option value="vi-VN-NamMinhNeural">Giọng Nam Trầm Ấm (Tiếng Việt)</option>
+                <option value="vi-VN-HoaiMyNeural">Giọng Nữ Hoài My (Truyền cảm)</option>
+                <option value="vi-VN-NamMinhNeural">Giọng Nam Minh (Trầm ấm)</option>
               </select>
             </div>
           </div>
+
           <div class="form-row">
             <div class="form-group">
-              <label>📚 Hiển thị tuần học</label>
+              <label for="setShowSchoolWeek">📚 Hiển thị tuần học</label>
               <select id="setShowSchoolWeek" class="form-control">
-                <option value="1">Có (Dành cho Giáo viên / Học sinh)</option>
-                <option value="0">Ẩn (Dành cho ngành nghề khác)</option>
+                <option value="1">Hiển thị (Giáo viên / Học sinh)</option>
+                <option value="0">Ẩn tuần học</option>
               </select>
             </div>
             <div class="form-group">
-              <label>🔢 Độ lệch tuần học (bù nghỉ lễ/Tết)</label>
+              <label for="setWeekOffset">🔢 Bù lệch tuần học (nghỉ lễ/Tết)</label>
               <input type="number" id="setWeekOffset" class="form-control" min="-10" max="10" value="0" />
             </div>
           </div>
-          <div class="check-row" style="margin-bottom:12px;">
+
+          <div class="check-row" style="margin-bottom:14px;">
             <label class="check-item">
               <input type="checkbox" id="setAutoSpeak" checked />
               <span>Tự động đọc lời nhắc bằng Tiếng Việt khi đến giờ</span>
             </label>
           </div>
-          <button type="submit" class="btn-primary">💾 Lưu cài đặt trên thiết bị</button>
+          <button type="submit" class="btn-primary btn-full">💾 Lưu cài đặt trên thiết bị</button>
         </form>
       </div>
     </section>
@@ -315,11 +331,11 @@
     <button id="btnOpenAddModal" class="fab-add-btn" title="Thêm công việc hoặc lịch tuần mới">+</button>
     <button class="bnav-item" data-view="view-files">
       <span class="b-ico">📂</span>
-      <span>File Lịch</span>
+      <span>File & TKB</span>
     </button>
     <button class="bnav-item" data-view="view-phone">
       <span class="b-ico">📲</span>
-      <span>Nhắc & Cài Đặt</span>
+      <span>Cài Đặt</span>
     </button>
   </nav>
 
@@ -328,19 +344,19 @@
     <div class="modal-card">
       <div style="text-align:center;margin-bottom:14px;">
         <div style="font-size:2.3rem;">🌟</div>
-        <h2 style="font-size:1.22rem;font-weight:800;letter-spacing:-0.015em;">Chào mừng đến với Lịch Nhắc Việc</h2>
-        <p style="font-size:0.86rem;color:var(--text-secondary);margin-top:4px;">
+        <h2 style="font-size:1.2rem;font-weight:800;letter-spacing:-0.015em;">Chào mừng đến với Lịch Nhắc Việc</h2>
+        <p style="font-size:0.85rem;color:var(--text-secondary);margin-top:4px;">
           Cho ứng dụng biết vài thông tin để xưng hô và cá nhân hóa lời nhắc trên điện thoại của bạn:
         </p>
       </div>
       <form id="onboardingForm">
         <div class="form-group">
-          <label>1. Họ tên hiển thị *</label>
+          <label for="obName">1. Họ tên hiển thị *</label>
           <input type="text" id="obName" class="form-control" placeholder="VD: Nguyễn Minh Anh" required />
         </div>
         <div class="form-group">
-          <label>2. Nghề nghiệp *</label>
-          <input type="text" id="obOccupation" class="form-control" placeholder="VD: Giáo viên / Nhân viên văn phòng / Kinh doanh..." required />
+          <label for="obOccupation">2. Nghề nghiệp *</label>
+          <input type="text" id="obOccupation" class="form-control" placeholder="VD: Giáo viên / Văn phòng / Kinh doanh..." required />
           <div class="occ-chips">
             <span class="occ-chip" data-occ="Giáo viên">👨‍🏫 Giáo viên</span>
             <span class="occ-chip" data-occ="Nhân viên văn phòng">💼 Văn phòng</span>
@@ -350,17 +366,21 @@
           </div>
         </div>
         <div class="form-group">
-          <label>3. Độ tuổi *</label>
+          <label for="obAge">3. Độ tuổi *</label>
           <input type="number" id="obAge" class="form-control" min="6" max="100" placeholder="VD: 35" required />
         </div>
-        <div class="form-group" style="background:var(--surface-soft);padding:11px 12px;border-radius:12px;border:1px dashed var(--border-color);">
-          <label style="margin-bottom:4px;">♻️ Đã có File Backup (.json) hoặc File Lịch (.xlsx)? (Tùy chọn)</label>
-          <input type="file" id="obScheduleFile" accept=".xlsx,.json" class="form-control" style="font-size:0.82rem;padding:7px;" />
-          <p style="font-size:0.75rem;color:var(--text-muted);margin-top:4px;">
-            Để trống nếu muốn bắt đầu với <strong>Lịch trắng 100%</strong>, hoặc chọn file Backup của bạn để khôi phục ngay toàn bộ hồ sơ & lịch.
-          </p>
+        <div class="form-group ob-backup-box">
+          <label style="margin-bottom:6px;">♻️ Đã có tệp Backup (.json) hoặc Excel (.xlsx)? (Tùy chọn)</label>
+          <input type="file" id="obScheduleFile" accept=".xlsx,.json" class="sr-only-file" />
+          <label for="obScheduleFile" class="file-drop-btn file-drop-compact">
+            <span class="fdb-icon">📂</span>
+            <span class="fdb-texts">
+              <strong id="obFileNameLabel">Chạm để nạp tệp Backup (nếu có)</strong>
+              <small>Để trống nếu bắt đầu với Lịch trắng 100%</small>
+            </span>
+          </label>
         </div>
-        <button type="submit" class="btn-primary btn-gold" style="width:100%;padding:12px;font-size:0.96rem;margin-top:6px;">
+        <button type="submit" class="btn-primary btn-gold btn-full" style="margin-top:6px;">
           🚀 Bắt Đầu Sử Dụng Ngay
         </button>
       </form>
@@ -370,31 +390,31 @@
   <!-- ==================== MODAL 2: THÊM CÔNG VIỆC HOẶC LỊCH CỐ ĐỊNH HẰNG TUẦN ==================== -->
   <div id="addModal" class="modal-backdrop">
     <div class="modal-card">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-        <h2 style="font-size:1.12rem;font-weight:800;">✨ Thêm Lịch Nhắc Việc Của Bạn</h2>
-        <button id="btnCloseAddModal" class="mini-btn">✕</button>
+      <div class="modal-header-bar">
+        <h2>✨ Thêm Lịch Nhắc Việc Mới</h2>
+        <button type="button" id="btnCloseAddModal" class="mini-btn" aria-label="Đóng">✕</button>
       </div>
 
       <div class="mode-switch">
-        <button type="button" class="mode-btn active" id="modeBtnDate">📌 Việc theo ngày (Nhắc trước 1 ngày)</button>
-        <button type="button" class="mode-btn" id="modeBtnWeekly">🔁 Lịch cố định hằng tuần</button>
+        <button type="button" class="mode-btn active" id="modeBtnDate">📌 Theo ngày cụ thể</button>
+        <button type="button" class="mode-btn" id="modeBtnWeekly">🔁 Lặp cố định tuần</button>
       </div>
 
       <form id="addEntryForm">
         <input type="hidden" id="entryMode" value="date" />
 
         <div class="form-group">
-          <label>Nội dung công việc / Ca làm / Lớp dạy *</label>
-          <input type="text" id="entryTitle" class="form-control" placeholder="VD: Họp đầu tuần / Dạy lớp 10A1 / Ca trực chiều..." required />
+          <label for="entryTitle">Nội dung công việc / Ca làm / Lớp dạy *</label>
+          <input type="text" id="entryTitle" class="form-control" placeholder="VD: Dạy lớp 10A1 / Họp chuyên môn / Ca tối..." required />
         </div>
 
         <div class="form-row">
           <div class="form-group" id="dateFieldWrap">
-            <label>Ngày diễn ra *</label>
+            <label for="entryDate">Ngày diễn ra *</label>
             <input type="date" id="entryDate" class="form-control" />
           </div>
           <div class="form-group" id="weekdayFieldWrap" style="display:none;">
-            <label>Lặp lại vào Thứ *</label>
+            <label for="entryWeekday">Lặp lại vào Thứ *</label>
             <select id="entryWeekday" class="form-control">
               <option value="0">Thứ Hai</option>
               <option value="1">Thứ Ba</option>
@@ -406,39 +426,39 @@
             </select>
           </div>
           <div class="form-group">
-            <label>Thuộc khối lịch (Tách khoảng cách)</label>
+            <label for="entryGroupType">Thuộc khối lịch (Tách khoảng cách)</label>
             <select id="entryGroupType" class="form-control">
-              <option value="primary">🏫 Khối 1: Trường / Công việc chính</option>
-              <option value="secondary">📐 Khối 2: Dạy thêm Trung tâm / Ca phụ</option>
-              <option value="personal">🌟 Khối 3: Việc cá nhân riêng</option>
+              <option value="primary">🏫 Khối 1: Trường / Việc chính</option>
+              <option value="secondary">📐 Khối 2: Trung tâm / Dạy thêm</option>
+              <option value="personal">🌟 Khối 3: Cơ sở khác / Việc riêng</option>
             </select>
           </div>
         </div>
 
-        <div class="form-row">
+        <div class="form-row form-row-2col">
           <div class="form-group">
-            <label>Giờ bắt đầu *</label>
+            <label for="entryStart">Giờ bắt đầu *</label>
             <input type="time" id="entryStart" class="form-control" value="07:30" required />
           </div>
           <div class="form-group">
-            <label>Giờ kết thúc</label>
+            <label for="entryEnd">Giờ kết thúc</label>
             <input type="time" id="entryEnd" class="form-control" value="09:00" />
           </div>
         </div>
 
         <div class="form-row">
           <div class="form-group">
-            <label>Tiết / Ca (Tùy chọn)</label>
+            <label for="entryPeriod">Tiết / Ca (Tùy chọn)</label>
             <input type="text" id="entryPeriod" class="form-control" placeholder="VD: Tiết 1 / Ca Tối 1" />
           </div>
           <div class="form-group">
-            <label>Địa điểm / Phòng</label>
-            <input type="text" id="entryLocation" class="form-control" placeholder="VD: Phòng họp A / Cơ sở 2..." />
+            <label for="entryLocation">Tên nơi / Phòng / Cơ sở</label>
+            <input type="text" id="entryLocation" class="form-control" placeholder="VD: Phòng 201 / Cơ sở 2..." />
           </div>
         </div>
 
         <div class="form-group">
-          <label>Ghi chú ngắn</label>
+          <label for="entryNotes">Ghi chú ngắn</label>
           <input type="text" id="entryNotes" class="form-control" placeholder="Nội dung bài hoặc vật dụng cần chuẩn bị..." />
         </div>
 
@@ -447,16 +467,16 @@
           <div class="check-row">
             <label class="check-item">
               <input type="checkbox" id="entryRemind1Day" checked />
-              <span>🗓️ Nhắc trước 1 ngày</span>
+              <span>🗓️ Nhắc trước 1 ngày (tối hôm trước)</span>
             </label>
             <label class="check-item">
               <input type="checkbox" id="entryRemind30m" checked />
-              <span>⏰ Nhắc trước 30 phút & gộp đọc đầu buổi sáng</span>
+              <span>⏰ Nhắc trước 30 phút & gộp đọc buổi sáng</span>
             </label>
           </div>
         </div>
 
-        <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px;">
+        <div class="modal-footer-btns">
           <button type="button" id="btnCancelAdd" class="btn-outline">Hủy</button>
           <button type="submit" class="btn-primary btn-gold">💾 Lưu Vào Lịch</button>
         </div>
@@ -470,41 +490,77 @@
       <img id="luckyModalImg" src="./assets/lucky/lucky_lotus.jpg" alt="May mắn" style="width:100%;height:260px;object-fit:cover;border-radius:16px;margin-bottom:12px;" />
       <h3 id="luckyModalTitle" style="font-size:1.1rem;font-weight:800;margin-bottom:6px;"></h3>
       <p id="luckyModalMeta" style="font-size:0.86rem;color:var(--text-secondary);white-space:pre-line;margin-bottom:14px;"></p>
-      <button id="btnCloseLuckyModal" class="btn-primary" style="width:100%;">Đóng</button>
+      <button id="btnCloseLuckyModal" class="btn-primary btn-full">Đóng</button>
     </div>
   </div>
 
-  <!-- MODAL 4: QUÉT & CẬP NHẬT LỊCH TUẦN BẰNG ẢNH CHỤP -->
+  <!-- MODAL 4: QUÉT ĐA ẢNH TKB CỦA NHIỀU NƠI & GẮN ĐÚNG NGÀY THÁNG -->
   <div id="photoScanModal" class="modal-backdrop">
-    <div class="modal-card" style="max-width:620px;">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-        <h2 style="font-size:1.12rem;font-weight:800;">📸 Quét Lịch Tuần Từ Ảnh Chụp</h2>
-        <button id="btnClosePhotoScan" class="mini-btn">✕</button>
+    <div class="modal-card modal-card-wide">
+      <div class="modal-header-bar">
+        <h2>📸 Quét TKB Nhiều Nơi & Đúng Ngày</h2>
+        <button type="button" id="btnClosePhotoScan" class="mini-btn" aria-label="Đóng">✕</button>
+      </div>
+
+      <!-- BƯỚC 1: CHỌN 1 HOẶC NHIỀU ẢNH TKB TỪ NHIỀU ĐƠN VỊ -->
+      <div class="form-group">
+        <label>1. Tải ảnh chụp hoặc ảnh màn hình TKB (Chọn được nhiều ảnh cùng lúc) *</label>
+        <input type="file" id="photoInput" accept="image/*" multiple class="sr-only-file" />
+        <label for="photoInput" class="file-drop-btn file-drop-gold">
+          <span class="fdb-icon">📷</span>
+          <span class="fdb-texts">
+            <strong id="photoFileNameLabel">Chạm để chụp hoặc chọn 1 / nhiều ảnh TKB</strong>
+            <small>Đọc tự động mọi Form: Trường học, Trung tâm, Bảng ngang, Lịch thi có ngày</small>
+          </span>
+        </label>
+      </div>
+
+      <!-- HÀNG ĐỢI NHIỀU ẢNH TKB (HIỂN THỊ KHI ĐÃ TẢI >= 1 ẢNH) -->
+      <div id="photoQueueWrap" class="photo-queue-wrap" style="display:none;">
+        <div class="pq-header">
+          <span id="photoQueueCountText">Danh sách ảnh TKB (1 ảnh) — Chạm ảnh để cắt & đặt tên nơi:</span>
+          <label for="photoInput" class="pq-add-more-btn">+ Thêm ảnh nơi khác</label>
+        </div>
+        <div id="photoQueueStrip" class="photo-queue-strip"></div>
+      </div>
+
+      <!-- BƯỚC 2: THIẾT LẬP NƠI LÀM VIỆC & NGÀY THÁNG ÁP DỤNG -->
+      <div class="form-row">
+        <div class="form-group">
+          <label for="photoTargetGroup">2. Ảnh đang chọn thuộc khối nào?</label>
+          <select id="photoTargetGroup" class="form-control">
+            <option value="primary">🏫 Khối 1: Trường / Chính khóa</option>
+            <option value="secondary">📐 Khối 2: Trung tâm / Dạy thêm</option>
+            <option value="personal">🌟 Khối 3: Cơ sở khác / Lịch thi</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="photoPlaceLabel">3. Tên trường / trung tâm / nơi làm</label>
+          <input type="text" id="photoPlaceLabel" class="form-control" placeholder="VD: Trường CS1 / Trung tâm A..." />
+        </div>
       </div>
 
       <div class="form-row">
         <div class="form-group">
-          <label>1. Chọn ảnh hoặc chụp ảnh bảng lịch *</label>
-          <input type="file" id="photoInput" accept="image/*" class="form-control" style="padding:7px;font-size:0.84rem;" />
+          <label for="photoEffectiveDate">📅 Tuần / Ngày bắt đầu áp dụng</label>
+          <input type="date" id="photoEffectiveDate" class="form-control" />
         </div>
         <div class="form-group">
-          <label>2. Nhập vào khối lịch nào?</label>
-          <select id="photoTargetGroup" class="form-control">
-            <option value="primary">🏫 Khối 1: Lịch Trường / Công việc chính</option>
-            <option value="secondary">📐 Khối 2: Dạy thêm Trung tâm / Ca phụ</option>
+          <label for="photoPeriodPreset">⏰ Khung giờ Tiết 1 (nếu bảng ghi Tiết)</label>
+          <select id="photoPeriodPreset" class="form-control">
+            <option value="standard_700">Sáng 07:00 • Chiều 13:00</option>
+            <option value="standard_715">Sáng 07:15 • Chiều 13:30</option>
           </select>
         </div>
       </div>
 
       <!-- KHUNG CẮT VÙNG BẢNG THÔNG MINH -->
       <div id="photoCropSection" style="display:none;">
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
-          <span style="font-size:0.79rem;font-weight:700;color:var(--text-secondary);">
-            ✂️ Kéo 4 góc vàng để khoanh đúng bảng lịch của bạn:
-          </span>
-          <div style="display:flex;gap:6px;">
-            <button type="button" id="btnRotatePhoto" class="btn-outline" style="padding:4px 10px;font-size:0.76rem;">↻ Xoay 90°</button>
-            <button type="button" id="btnFullCropPhoto" class="btn-outline" style="padding:4px 10px;font-size:0.76rem;">⤢ Toàn ảnh</button>
+        <div class="crop-toolbar">
+          <span class="crop-hint-label">✂️ Kéo 4 góc vàng khoanh vùng bảng lịch cần đọc:</span>
+          <div class="crop-tool-btns">
+            <button type="button" id="btnRotatePhoto" class="btn-outline btn-xs">↻ Xoay 90°</button>
+            <button type="button" id="btnFullCropPhoto" class="btn-outline btn-xs">⤢ Toàn ảnh</button>
           </div>
         </div>
 
@@ -518,52 +574,70 @@
           </div>
         </div>
 
-        <details style="margin:8px 0 10px;font-size:0.8rem;">
-          <summary style="cursor:pointer;font-weight:700;color:var(--emerald-700);">
-            ✨ Nâng cao: Dùng AI Vision (Gemini Flash) cho ảnh chụp nghiêng / chữ viết tay (Tùy chọn)
+        <div class="form-group" style="margin-top:8px;">
+          <label for="photoNameFilter">🔎 Lọc riêng tên bạn (Tùy chọn cho bảng TKB chung nhiều người)</label>
+          <input type="text" id="photoNameFilter" class="form-control" placeholder="Bỏ trống = Lấy toàn bộ vùng cắt; hoặc nhập tên/ký hiệu..." />
+        </div>
+
+        <details class="ai-vision-details">
+          <summary>
+            ✨ Nâng cao: Dùng AI Vision (Gemini Flash) cho ảnh chụp nghiêng / chữ viết tay
           </summary>
-          <div style="margin-top:7px;background:var(--surface-soft);padding:10px;border-radius:11px;border:1px solid var(--border-color);">
-            <input type="password" id="geminiApiKeyInput" class="form-control" placeholder="Dán Gemini API Key miễn phí (Bỏ trống = Quét OCR trực tiếp trên máy)" style="font-size:0.82rem;padding:8px;" />
-            <p style="font-size:0.73rem;color:var(--text-muted);margin-top:4px;">
-              Mặc định ứng dụng tự quét bảng Tiếng Việt miễn phí trên máy không cần khóa. Nếu dán khóa Gemini (lấy miễn phí tại <code>aistudio.google.com/apikey</code>), AI sẽ đọc chính xác cả ảnh chụp giấy nghiêng.
+          <div class="ai-vision-box">
+            <input type="password" id="geminiApiKeyInput" class="form-control" placeholder="Dán Gemini API Key miễn phí (Bỏ trống = Quét OCR miễn phí trên máy)" />
+            <p>
+              Mặc định ứng dụng tự quét đa biểu mẫu Tiếng Việt miễn phí ngay trên máy. Nếu dán khóa Gemini (lấy miễn phí tại <code>aistudio.google.com/apikey</code>), AI sẽ đọc siêu chuẩn cả ảnh giấy chụp nghiêng hoặc viết tay.
             </p>
           </div>
         </details>
 
-        <button type="button" id="btnRunPhotoScan" class="btn-primary btn-gold" style="width:100%;padding:11px;">
-          🔍 Bắt Đầu Đọc Lịch Tuần Trong Khung Đã Chọn
-        </button>
+        <div class="btn-stack-mobile">
+          <button type="button" id="btnRunPhotoScan" class="btn-primary btn-gold">
+            🔍 Đọc Ảnh Đang Chọn & Gộp Vào Danh Sách
+          </button>
+          <button type="button" id="btnRunAllPhotosScan" class="btn-primary" style="display:none;">
+            ⚡ Quét Gộp Tất Cả Ảnh TKB Đã Tải
+          </button>
+        </div>
       </div>
 
       <!-- THANH TIẾN TRÌNH QUÉT -->
       <div id="scanProgressWrap" class="scan-progress-wrap" style="display:none;">
-        <div id="scanProgressText" style="font-size:0.84rem;font-weight:700;color:var(--emerald-800);">Đang nhận diện bảng lịch...</div>
+        <div id="scanProgressText" class="scan-progress-label">Đang nhận diện bảng lịch...</div>
         <div class="scan-progress-track">
           <div id="scanProgressFill" class="scan-progress-fill"></div>
         </div>
       </div>
 
-      <!-- BẢNG DUYỆT & SỬA NHANH KẾT QUẢ TRƯỚC KHI LƯU -->
-      <div id="scannedReviewSection" style="display:none;margin-top:12px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
-          <h3 style="font-size:0.95rem;font-weight:800;">✅ Kết quả đọc được (<span id="scannedCountNum">0</span> mục) — Kiểm tra / Sửa nhanh:</h3>
-          <button type="button" id="btnAddScannedRow" class="btn-outline" style="padding:4px 10px;font-size:0.76rem;">+ Thêm dòng</button>
+      <!-- BẢNG DUYỆT, GẮN ĐÚNG NGÀY THÁNG & SỬA NHANH KẾT QUẢ TRƯỚC KHI LƯU -->
+      <div id="scannedReviewSection" style="display:none;margin-top:14px;">
+        <div class="review-header-bar">
+          <h3>✅ Đã đọc <span id="scannedCountNum">0</span> mục (<span id="scannedPlacesSummary">1 nơi</span>)</h3>
+          <div style="display:flex;gap:6px;">
+            <button type="button" id="btnAddScannedRow" class="btn-outline btn-xs">+ Thêm dòng</button>
+            <button type="button" id="btnClearScannedRows" class="btn-outline btn-xs btn-danger-outline">Xóa nháp</button>
+          </div>
         </div>
+
+        <p id="detectedDateBanner" class="detected-date-banner" style="display:none;"></p>
 
         <div id="scannedItemsTable" class="scanned-items-table"></div>
 
-        <div class="form-group" style="margin-top:8px;">
-          <label>Chế độ cập nhật vào lịch tuần</label>
+        <div class="form-group" style="margin-top:10px;">
+          <label for="scannedSaveMode">📌 Cách thêm vào Lịch của bạn</label>
           <select id="scannedSaveMode" class="form-control">
-            <option value="replace_group">🔄 Thay thế lịch cũ của riêng khối này (Giữ nguyên khối lịch còn lại)</option>
-            <option value="append">➕ Gộp thêm vào lịch tuần hiện có</option>
-            <option value="replace">🗑️ Thay thế toàn bộ lịch tuần của cả 2 khối</option>
+            <option value="exact_dates">📅 Thêm đúng Ngày/Tháng vào lịch (Tuần đã chọn — Nhắc trước 1 ngày & 30p)</option>
+            <option value="exact_dates_2w">📅 Thêm đúng Ngày/Tháng cho 2 tuần liên tiếp</option>
+            <option value="exact_dates_4w">📅 Thêm đúng Ngày/Tháng cho 4 tuần (1 tháng)</option>
+            <option value="weekly_append">🔁 Gộp vào TKB cố định hằng tuần từ ngày áp dụng (Giữ lịch nơi khác)</option>
+            <option value="weekly_replace_place">🔄 Thay thế TKB tuần cũ của riêng nơi này từ ngày áp dụng</option>
+            <option value="weekly_replace_all">🗑️ Thay thế toàn bộ TKB tuần cũ của mọi nơi</option>
           </select>
         </div>
 
-        <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:12px;">
+        <div class="modal-footer-btns">
           <button type="button" id="btnCancelPhotoScan" class="btn-outline">Đóng</button>
-          <button type="button" id="btnSaveScannedSchedule" class="btn-primary btn-gold">💾 Lưu Vào Lịch Tuần</button>
+          <button type="button" id="btnSaveScannedSchedule" class="btn-primary btn-gold">💾 Lưu Vào Đúng Ngày Lịch</button>
         </div>
       </div>
     </div>
@@ -572,10 +646,10 @@
   <!-- CÁC MODULE ĐỘC LẬP 100% OFFLINE (KHÔNG CẦN SERVER KHI ĐÓNG GÓI APK / AAB / IPA) -->
   <script src="./vendor/xlsx.full.min.js"></script>
   <script src="./vendor/tesseract.min.js"></script>
-  <script src="./js/lunar-wisdom.js?v=beta3"></script>
-  <script src="./js/native-bridge.js?v=beta3"></script>
-  <script src="./js/local-engine.js?v=beta3"></script>
-  <script src="./js/image-schedule-scanner.js?v=beta3"></script>
-  <script src="./js/app.js?v=beta3"></script>
+  <script src="./js/lunar-wisdom.js?v=beta4"></script>
+  <script src="./js/native-bridge.js?v=beta4"></script>
+  <script src="./js/local-engine.js?v=beta4"></script>
+  <script src="./js/image-schedule-scanner.js?v=beta4"></script>
+  <script src="./js/app.js?v=beta4"></script>
 </body>
 </html>

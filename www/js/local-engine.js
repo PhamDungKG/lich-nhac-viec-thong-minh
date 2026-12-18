@@ -200,21 +200,26 @@
 
     const events = [];
 
-    // 1. Lịch cố định hằng tuần
+    // 1. Lịch cố định hằng tuần (hỗ trợ khoảng ngày hiệu lực effective_from -> effective_to cho TKB từng đợt)
     for (const w of store.weekly) {
       if (Number(w.weekday) !== wday) continue;
+      if (w.effective_from && isoDate < w.effective_from) continue;
+      if (w.effective_to && isoDate > w.effective_to) continue;
       let sub = w.subtitle || '';
       if (w.ppct_grade && w.ppct_order) {
         const ppctTxt = global.LunarWisdom.getPPCTTitle(w.ppct_grade, schoolWeek, w.ppct_order);
         sub = sub ? `${ppctTxt} • ${sub}` : ppctTxt;
       }
       const gtype = w.group_type || 'primary';
+      const defaultGrpLabel = gtype === 'secondary'
+        ? store.settings.secondary_group_title
+        : (gtype === 'personal' ? 'Lịch Cơ Sở Khác / Cá Nhân' : store.settings.primary_group_title);
       events.push({
         id: `wk_${w.id}_${isoDate}`,
         weekly_id: w.id,
         kind: 'weekly',
         group_type: gtype,
-        group_label: w.group_label || (gtype === 'secondary' ? store.settings.secondary_group_title : store.settings.primary_group_title),
+        group_label: w.group_label || defaultGrpLabel,
         period_label: w.period_label || 'Lịch tuần',
         start: w.start_time,
         end: w.end_time || '',
@@ -226,24 +231,27 @@
       });
     }
 
-    // 2. Công việc theo ngày cụ thể
+    // 2. Công việc & Lịch TKB gắn theo ngày tháng cụ thể
     for (const t of store.tasks) {
       if (t.task_date !== isoDate) continue;
       let cat = t.category || 'primary';
       if (cat === 'school') cat = 'primary';
       if (cat === 'center') cat = 'secondary';
+      const defaultTaskGrp = cat === 'secondary'
+        ? store.settings.secondary_group_title
+        : (cat === 'personal' ? 'Việc Đặt Lịch Trước / Cá Nhân' : store.settings.primary_group_title);
       events.push({
         id: `task_${t.id}`,
         task_id: t.id,
         kind: 'custom',
         group_type: cat,
-        group_label: 'Việc đặt lịch trước',
-        period_label: 'Đặt trước',
+        group_label: t.group_label || defaultTaskGrp,
+        period_label: t.period_label || 'Theo ngày',
         start: t.start_time,
         end: t.end_time || '',
         title: t.title,
         location: t.location || '',
-        subtitle: t.notes || 'Nhắc trước 1 ngày & trước 30 phút',
+        subtitle: t.notes || (t.remind_1day ? 'Nhắc trước 1 ngày & trước giờ' : ''),
         remind_1day: Boolean(t.remind_1day),
         remind_30m: Boolean(t.remind_30m),
         completed: Boolean(t.completed),
@@ -268,20 +276,24 @@
       `📅 ${wname} ${ddStr}/${mmStr}/${dt.getFullYear()} (${lDay}/${lMon} ÂL)${store.settings.show_school_week === '1' ? ' • Tuần ' + schoolWeek : ''}`,
     ];
     if (primary.length) {
-      const pHead = primary[0].group_label || store.settings.primary_group_title;
+      const pPlaces = [...new Set(primary.map((e) => e.group_label).filter(Boolean))];
+      const pHead = pPlaces.join(' & ') || store.settings.primary_group_title;
       const lines = [`🏫 ${pHead} (${primary.length}):`];
       primary.forEach((e) => {
-        const pTag = e.period_label && e.period_label !== 'Lịch tuần' ? `${e.period_label}: ` : '';
-        lines.push(`• ${e.start} ${pTag}${e.title}`);
+        const pTag = e.period_label && !['Lịch tuần', 'Theo ngày'].includes(e.period_label) ? `${e.period_label}: ` : '';
+        const placePrefix = pPlaces.length > 1 && e.group_label ? `[${e.group_label}] ` : '';
+        lines.push(`• ${e.start} ${placePrefix}${pTag}${e.title}`);
       });
       notifBlocks.push(lines.join('\n'));
     }
     if (secondary.length) {
-      const sHead = secondary[0].group_label || store.settings.secondary_group_title;
+      const sPlaces = [...new Set(secondary.map((e) => e.group_label).filter(Boolean))];
+      const sHead = sPlaces.join(' & ') || store.settings.secondary_group_title;
       const lines = [`📐 ${sHead} (${secondary.length}):`];
       secondary.forEach((e) => {
         const rng = e.end ? `${e.start}-${e.end}` : e.start;
-        lines.push(`• ${rng}: ${e.title}`);
+        const placePrefix = sPlaces.length > 1 && e.group_label ? `[${e.group_label}] ` : '';
+        lines.push(`• ${rng}: ${placePrefix}${e.title}`);
       });
       notifBlocks.push(lines.join('\n'));
     }
@@ -472,6 +484,8 @@
       start_time: item.start_time || '08:00',
       end_time: item.end_time || '',
       category: item.category || 'primary',
+      group_label: item.group_label || '',
+      period_label: item.period_label || '',
       location: item.location || '',
       notes: item.notes || '',
       remind_1day: item.remind_1day !== false,
@@ -645,23 +659,182 @@
     saveStore();
   }
 
-  function applyScannedWeeklyItems(items, mode = 'replace_group', targetGroupType = 'primary', customGroupLabel = '') {
-    const cleaned = (items || []).map((it) => ({
-      weekday: Number(it.weekday ?? 0),
-      group_type: targetGroupType,
-      group_label: customGroupLabel || (targetGroupType === 'secondary' ? store.settings.secondary_group_title : store.settings.primary_group_title),
-      period_label: String(it.period_label || '').trim(),
-      start_time: String(it.start_time || '07:00').trim(),
-      end_time: String(it.end_time || '').trim(),
-      title: String(it.title || '').trim(),
-      location: String(it.location || '').trim(),
-      subtitle: String(it.subtitle || '').trim(),
-      ppct_grade: 0,
-      ppct_order: 0,
-    })).filter((x) => x.title.length > 0);
+  function addDaysToISODate(iso, delta) {
+    const dt = parseISODate(iso);
+    const out = new Date(dt.getFullYear(), dt.getMonth(), dt.getDate() + delta);
+    return formatISODate(out);
+  }
 
-    applyImportedRecords(cleaned, [], mode, targetGroupType);
-    return cleaned.length;
+  /**
+   * Lưu thông minh dữ liệu quét từ nhiều ảnh TKB của nhiều nơi:
+   * - saveMode = 'exact_dates' | 'exact_dates_2w' | 'exact_dates_4w':
+   *   Thêm trực tiếp vào đúng Ngày/Tháng/Năm (store.tasks) cho từng mục, tự nhắc trước 1 ngày & trước giờ.
+   * - saveMode = 'weekly_append':
+   *   Gộp thêm vào TKB cố định hằng tuần (giữ nguyên TKB các nơi khác), có ngày bắt đầu hiệu lực (effectiveFrom).
+   * - saveMode = 'weekly_replace_place':
+   *   Thay thế TKB tuần cũ của riêng (các) nơi vừa quét từ ngày hiệu lực (effectiveFrom), giữ nguyên các nơi còn lại.
+   * - saveMode = 'weekly_replace_all':
+   *   Thay thế toàn bộ TKB tuần cũ bằng danh sách mới.
+   */
+  function applyScannedScheduleSmart(items, options = {}) {
+    const saveMode = options.saveMode || 'exact_dates';
+    const effectiveFrom = (options.effectiveFrom || '').trim();
+    const effectiveTo = (options.effectiveTo || '').trim();
+    const todayStr = formatISODate(new Date());
+
+    const defaultLabelFor = (gt) => {
+      if (gt === 'secondary') return store.settings.secondary_group_title;
+      if (gt === 'personal') return 'Cơ Sở Khác / Lịch Riêng';
+      return store.settings.primary_group_title;
+    };
+
+    const validItems = (items || [])
+      .map((it) => {
+        const gt = it.group_type || 'primary';
+        const place = String(it.place_label || it.group_label || '').trim() || defaultLabelFor(gt);
+        let tDate = String(it.task_date || it.exact_date || '').trim();
+        let wd = Number(it.weekday ?? 0);
+        if (/^\d{4}-\d{2}-\d{2}$/.test(tDate)) {
+          wd = jsDateToWeekdayMonday0(parseISODate(tDate));
+        } else if (/^\d{4}-\d{2}-\d{2}$/.test(effectiveFrom)) {
+          const baseWd = jsDateToWeekdayMonday0(parseISODate(effectiveFrom));
+          const mondayIso = addDaysToISODate(effectiveFrom, -baseWd);
+          tDate = addDaysToISODate(mondayIso, wd);
+        } else {
+          const curWd = jsDateToWeekdayMonday0(parseISODate(todayStr));
+          const mondayIso = addDaysToISODate(todayStr, -curWd);
+          tDate = addDaysToISODate(mondayIso, wd);
+        }
+        return {
+          weekday: wd,
+          task_date: tDate,
+          group_type: gt,
+          group_label: place,
+          period_label: String(it.period_label || '').trim(),
+          start_time: String(it.start_time || '07:00').trim(),
+          end_time: String(it.end_time || '').trim(),
+          title: String(it.title || '').trim(),
+          location: String(it.location || '').trim(),
+          subtitle: String(it.subtitle || '').trim(),
+        };
+      })
+      .filter((x) => x.title.length > 0);
+
+    if (!validItems.length) {
+      return { added: 0, mode: saveMode, earliestDate: null };
+    }
+
+    let earliestDate = validItems[0].task_date;
+    for (const v of validItems) {
+      if (v.task_date && v.task_date < earliestDate) earliestDate = v.task_date;
+    }
+
+    // CHẾ ĐỘ 1: THÊM TRỰC TIẾP VÀO ĐÚNG NGÀY THÁNG TRÊN LỊCH (1 tuần / 2 tuần / 4 tuần)
+    if (saveMode.startsWith('exact_dates')) {
+      const weeksCount = saveMode === 'exact_dates_4w' ? 4 : (saveMode === 'exact_dates_2w' ? 2 : 1);
+      const existingTaskKeys = new Set(
+        store.tasks.map((t) => `${t.task_date}|${t.start_time}|${t.title}|${t.group_label || ''}`)
+      );
+      let addedCount = 0;
+
+      for (let wIdx = 0; wIdx < weeksCount; wIdx++) {
+        for (const it of validItems) {
+          const targetDate = wIdx === 0 ? it.task_date : addDaysToISODate(it.task_date, wIdx * 7);
+          if (effectiveTo && targetDate > effectiveTo) continue;
+          const key = `${targetDate}|${it.start_time}|${it.title}|${it.group_label}`;
+          if (existingTaskKeys.has(key)) continue;
+          existingTaskKeys.add(key);
+
+          store.tasks.push({
+            id: store.nextTaskId++,
+            title: it.title,
+            task_date: targetDate,
+            start_time: it.start_time,
+            end_time: it.end_time,
+            category: it.group_type,
+            group_label: it.group_label,
+            period_label: it.period_label || 'TKB theo ngày',
+            location: it.location,
+            notes: it.subtitle || `Nơi: ${it.group_label}`,
+            remind_1day: true,
+            remind_30m: true,
+            remind_morning: true,
+            completed: false,
+          });
+          addedCount++;
+        }
+      }
+      saveStore();
+      return { added: addedCount, mode: 'exact_dates', earliestDate };
+    }
+
+    // CHẾ ĐỘ 2: LƯU LÀM TKB LẶP HẰNG TUẦN (CÓ NGÀY HIỆU LỰC BẮT ĐẦU & KẾT THÚC)
+    if (saveMode === 'weekly_replace_all') {
+      store.weekly = [];
+    } else if (saveMode === 'weekly_replace_place') {
+      const scannedPlaces = new Set(validItems.map((x) => `${x.group_type}::${x.group_label.toLowerCase()}`));
+      const nextWeekly = [];
+      for (const oldW of store.weekly) {
+        const oldGt = oldW.group_type || 'primary';
+        const oldPlace = (oldW.group_label || defaultLabelFor(oldGt)).trim().toLowerCase();
+        const matchKey = `${oldGt}::${oldPlace}`;
+        if (!scannedPlaces.has(matchKey)) {
+          nextWeekly.push(oldW);
+        } else if (effectiveFrom && effectiveFrom > todayStr && (!oldW.effective_from || oldW.effective_from < effectiveFrom)) {
+          // Giữ lịch tuần hiện tại cho đến hết ngày trước ngày hiệu lực của TKB mới!
+          nextWeekly.push({
+            ...oldW,
+            effective_to: addDaysToISODate(effectiveFrom, -1),
+          });
+        }
+      }
+      store.weekly = nextWeekly;
+    }
+
+    const existingWeeklyKeys = new Set(
+      store.weekly.map((w) => `${w.weekday}|${w.start_time}|${w.title}|${w.group_label || ''}|${w.effective_from || ''}`)
+    );
+    let addedWeekly = 0;
+
+    for (const it of validItems) {
+      const wKey = `${it.weekday}|${it.start_time}|${it.title}|${it.group_label}|${effectiveFrom}`;
+      if (existingWeeklyKeys.has(wKey)) continue;
+      existingWeeklyKeys.add(wKey);
+
+      store.weekly.push({
+        id: store.nextWeeklyId++,
+        weekday: it.weekday,
+        group_type: it.group_type,
+        group_label: it.group_label,
+        period_label: it.period_label,
+        start_time: it.start_time,
+        end_time: it.end_time,
+        title: it.title,
+        location: it.location,
+        subtitle: it.subtitle,
+        effective_from: effectiveFrom || '',
+        effective_to: effectiveTo || '',
+        ppct_grade: 0,
+        ppct_order: 0,
+        remind_30m: true,
+      });
+      addedWeekly++;
+    }
+
+    saveStore();
+    return { added: addedWeekly, mode: saveMode, earliestDate: effectiveFrom || earliestDate };
+  }
+
+  function applyScannedWeeklyItems(items, mode = 'replace_group', targetGroupType = 'primary', customGroupLabel = '') {
+    const mappedMode = mode === 'replace'
+      ? 'weekly_replace_all'
+      : (mode === 'append' ? 'weekly_append' : 'weekly_replace_place');
+    const enriched = (items || []).map((it) => ({
+      ...it,
+      group_type: it.group_type || targetGroupType,
+      place_label: it.place_label || customGroupLabel || '',
+    }));
+    return applyScannedScheduleSmart(enriched, { saveMode: mappedMode }).added;
   }
 
   async function exportCurrentScheduleXlsx() {
@@ -874,6 +1047,7 @@
     deleteCustomTask,
     importScheduleFileOffline,
     applyScannedWeeklyItems,
+    applyScannedScheduleSmart,
     exportCurrentScheduleXlsx,
     exportCalendarIcs,
     checkDueRemindersForeground,

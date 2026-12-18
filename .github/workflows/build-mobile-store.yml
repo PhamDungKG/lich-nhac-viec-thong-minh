@@ -114,8 +114,8 @@ jobs:
           import re
           gradle_path = Path("android/app/build.gradle")
           txt = gradle_path.read_text(encoding="utf-8")
-          txt = re.sub(r'versionCode\s+\d+', 'versionCode 2', txt)
-          txt = re.sub(r'versionName\s+"[^"]+"', 'versionName "1.1.0"', txt)
+          txt = re.sub(r'versionCode\s+\d+', 'versionCode 3', txt)
+          txt = re.sub(r'versionName\s+"[^"]+"', 'versionName "1.2.0"', txt)
           signing_block = """
               signingConfigs {
                   release {
@@ -129,7 +129,7 @@ jobs:
           if "signingConfigs" not in txt:
               txt = txt.replace("buildTypes {", signing_block + "\n    buildTypes {", 1)
               txt = txt.replace("buildTypes {\n        release {", "buildTypes {\n        release {\n            signingConfig signingConfigs.release", 1)
-              gradle_path.write_text(txt, encoding="utf-8")
+          gradle_path.write_text(txt, encoding="utf-8")
           print("Injected release signingConfig into android/app/build.gradle")
           PY
 

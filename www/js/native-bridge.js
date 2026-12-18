@@ -20,7 +20,7 @@
     if (!text) return '';
     const map = [
       ['THPT', 'Trung học phổ thông'],
-      ['TT Đức Minh', 'Trung tâm Đức Minh'],
+      ['THCS', 'Trung học cơ sở'],
       ['GD Trí tuệ NT', 'Giáo dục Trí tuệ nhân tạo'],
       ['CSDL', 'Cơ sở dữ liệu'],
       ['PPCT', 'Phân phối chương trình'],
@@ -35,7 +35,7 @@
       ['2.1+2.2', '2 chấm 1 và 2 chấm 2'],
       ['Phòng 2.2', 'Phòng 2 chấm 2'],
     ];
-    let out = text;
+    let out = text.replace(/\bTT\s+(?=[A-ZÀ-Ỹ])/g, 'Trung tâm ');
     for (const [k, v] of map) {
       out = out.split(k).join(v);
     }

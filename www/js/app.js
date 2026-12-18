@@ -35,6 +35,67 @@ function getInitials(name) {
   return (parts[parts.length - 2][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
+/* Hiệu ứng gợn sóng ánh sáng & độ nảy đàn hồi 3D tại đúng tọa độ chạm ngón tay */
+function initTactileButtons() {
+  const SELECTOR = [
+    'button',
+    '.btn-primary',
+    '.btn-outline',
+    '.btn-speak-compact',
+    '.file-drop-btn',
+    '.icon-btn',
+    '.mini-btn',
+    '.cbloc-nav',
+    '.day-pill',
+    '.bnav-item',
+    '.fab-add-btn',
+    '.mode-btn',
+    '.occ-chip',
+    '.pq-add-more-btn',
+  ].join(',');
+
+  document.addEventListener('pointerdown', (e) => {
+    const el = e.target.closest(SELECTOR);
+    if (!el || el.disabled) return;
+
+    el.classList.add('is-pressed');
+    clearTimeout(el._pressTimer);
+    const release = () => {
+      el._pressTimer = setTimeout(() => el.classList.remove('is-pressed'), 130);
+    };
+    el.addEventListener('pointerup', release, { once: true });
+    el.addEventListener('pointercancel', release, { once: true });
+    el.addEventListener('pointerleave', release, { once: true });
+
+    const rect = el.getBoundingClientRect();
+    if (rect.width > 0 && rect.height > 0) {
+      const ripple = document.createElement('span');
+      const isLightSurface =
+        el.classList.contains('btn-outline') ||
+        el.classList.contains('file-drop-btn') ||
+        el.classList.contains('mini-btn') ||
+        el.classList.contains('cbloc-nav') ||
+        el.classList.contains('bnav-item') ||
+        el.classList.contains('occ-chip') ||
+        (el.classList.contains('day-pill') && !el.classList.contains('active')) ||
+        (el.classList.contains('mode-btn') && !el.classList.contains('active'));
+
+      ripple.className = 'touch-ripple' + (isLightSurface ? ' ripple-emerald' : '');
+      const size = Math.max(rect.width, rect.height) * 1.15;
+      ripple.style.width = `${size}px`;
+      ripple.style.height = `${size}px`;
+      ripple.style.left = `${e.clientX - rect.left}px`;
+      ripple.style.top = `${e.clientY - rect.top}px`;
+      el.appendChild(ripple);
+      setTimeout(() => ripple.remove(), 560);
+    }
+
+    if (navigator.vibrate && e.pointerType === 'touch') {
+      try { navigator.vibrate(7); } catch (_) {}
+    }
+  }, { passive: true });
+}
+
 /* Hiệu ứng pháo hoa nhẹ tinh tế khi đánh dấu hoàn thành công việc */
 function spawnConfetti(clientX, clientY) {
   const colors = ['#10b981', '#f59e0b', '#fbbf24', '#ec4899', '#06b6d4'];
@@ -186,7 +247,7 @@ function findHighlightedEventId(day) {
   return { id: null, mode: '' };
 }
 
-function buildEventCardElement(ev, typeClass, staggerIdx, highlightInfo) {
+function buildEventCardElement(ev, typeClass, staggerIdx, highlightInfo, showPlaceBadge = false) {
   const isHi = highlightInfo.id === ev.id;
   const card = document.createElement('div');
   card.className = `event-card ${typeClass}${ev.completed ? ' completed' : ''}${isHi ? ' is-highlighted' : ''}`;
@@ -199,6 +260,9 @@ function buildEventCardElement(ev, typeClass, staggerIdx, highlightInfo) {
     statusBadge = '<span class="ev-badge next-up">⚡ Sắp tới</span>';
   }
 
+  const placeBadge = showPlaceBadge && ev.group_label
+    ? `<span class="ev-badge">🏢 ${ev.group_label}</span>`
+    : '';
   const periodBadge = ev.period_label ? `<span class="ev-badge">${ev.period_label}</span>` : '';
   const locBadge = ev.location ? `<span class="ev-badge">📍 ${ev.location}</span>` : '';
   const remindBadge = ev.kind === 'custom' && ev.remind_1day ? '<span class="ev-badge">🗓️ Nhắc trước 1 ngày</span>' : '';
@@ -209,7 +273,7 @@ function buildEventCardElement(ev, typeClass, staggerIdx, highlightInfo) {
       <div class="ev-end">${ev.end || 'Nhắc giờ'}</div>
     </div>
     <div class="event-main-col">
-      <div class="ev-meta-line">${statusBadge}${periodBadge}${locBadge}${remindBadge}</div>
+      <div class="ev-meta-line">${statusBadge}${placeBadge}${periodBadge}${locBadge}${remindBadge}</div>
       <div class="ev-title">${ev.completed ? '✅ ' : ''}${ev.title}</div>
       ${ev.subtitle ? `<div class="ev-subtitle">${ev.subtitle}</div>` : ''}
     </div>
@@ -263,9 +327,9 @@ function renderGroupedSchedule(day, settings) {
     empty.innerHTML = `
       <div style="font-size:2.3rem;margin-bottom:6px;">📝</div>
       <h3>Chưa có lời nhắc nào cho ${day.weekday_name} (${day.day}/${day.month})</h3>
-      <p>Bấm <strong>+ Thêm công việc</strong>, quét <strong>📸 Ảnh chụp Thời khóa biểu</strong>, hoặc nạp <strong>File (.xlsx / .json)</strong>.</p>
+      <p>Tải <strong>📸 Ảnh TKB nhiều nơi</strong> để đọc tự động vào đúng ngày tháng, bấm <strong>+ Thêm thủ công</strong>, hoặc nạp <strong>File (.xlsx / .json)</strong>.</p>
       <div class="blank-actions">
-        <button type="button" class="btn-primary btn-gold" id="btnEmptyPhotoScan">📸 Thêm lịch tuần bằng Ảnh chụp</button>
+        <button type="button" class="btn-primary btn-gold" id="btnEmptyPhotoScan">📸 Quét ảnh TKB nhiều nơi</button>
         <button type="button" class="btn-primary" id="btnEmptyAdd">+ Thêm thủ công</button>
         <button type="button" class="btn-outline" id="btnEmptyImport">📂 Nạp File (.xlsx / .json)</button>
       </div>
@@ -280,7 +344,8 @@ function renderGroupedSchedule(day, settings) {
   let cardCounter = 0;
 
   if (primary.length > 0) {
-    const pTitle = primary[0].group_label || settings.primary_group_title || 'Lịch Trường / Công Việc Chính';
+    const pPlaces = [...new Set(primary.map((e) => e.group_label).filter(Boolean))];
+    const pTitle = pPlaces.join(' • ') || settings.primary_group_title || 'Lịch Trường / Công Việc Chính';
     const block1 = document.createElement('div');
     block1.className = 'schedule-group-block group-primary';
     block1.innerHTML = `
@@ -291,7 +356,7 @@ function renderGroupedSchedule(day, settings) {
       <div class="timeline-list" id="primaryList"></div>
     `;
     const list1 = block1.querySelector('#primaryList');
-    primary.forEach((ev) => list1.appendChild(buildEventCardElement(ev, 'type-primary', cardCounter++, hiInfo)));
+    primary.forEach((ev) => list1.appendChild(buildEventCardElement(ev, 'type-primary', cardCounter++, hiInfo, pPlaces.length > 1)));
     container.appendChild(block1);
   }
 
@@ -309,7 +374,8 @@ function renderGroupedSchedule(day, settings) {
   }
 
   if (secondary.length > 0) {
-    const sTitle = secondary[0].group_label || settings.secondary_group_title || 'Dạy Thêm Toán Ở Trung Tâm / Ca Phụ';
+    const sPlaces = [...new Set(secondary.map((e) => e.group_label).filter(Boolean))];
+    const sTitle = sPlaces.join(' • ') || settings.secondary_group_title || 'Dạy Thêm Trung Tâm / Ca Phụ';
     const block2 = document.createElement('div');
     block2.className = 'schedule-group-block group-secondary';
     block2.innerHTML = `
@@ -320,22 +386,24 @@ function renderGroupedSchedule(day, settings) {
       <div class="timeline-list" id="secondaryList"></div>
     `;
     const list2 = block2.querySelector('#secondaryList');
-    secondary.forEach((ev) => list2.appendChild(buildEventCardElement(ev, 'type-secondary', cardCounter++, hiInfo)));
+    secondary.forEach((ev) => list2.appendChild(buildEventCardElement(ev, 'type-secondary', cardCounter++, hiInfo, sPlaces.length > 1)));
     container.appendChild(block2);
   }
 
   if (personal.length > 0) {
+    const perPlaces = [...new Set(personal.map((e) => e.group_label).filter(Boolean))];
+    const perTitle = perPlaces.join(' • ') || 'Cơ Sở Khác & Công Việc Riêng';
     const block3 = document.createElement('div');
     block3.className = 'schedule-group-block group-personal';
     block3.innerHTML = `
       <div class="group-block-header">
-        <div class="group-block-title">🌟 Công Việc Cá Nhân & Lịch Hẹn Riêng</div>
+        <div class="group-block-title">🌟 ${perTitle}</div>
         <span class="group-count-pill">${personal.length} việc</span>
       </div>
       <div class="timeline-list" id="personalList"></div>
     `;
     const list3 = block3.querySelector('#personalList');
-    personal.forEach((ev) => list3.appendChild(buildEventCardElement(ev, 'type-personal', cardCounter++, hiInfo)));
+    personal.forEach((ev) => list3.appendChild(buildEventCardElement(ev, 'type-personal', cardCounter++, hiInfo, perPlaces.length > 1)));
     container.appendChild(block3);
   }
 }
@@ -478,18 +546,56 @@ function openAddModal() {
   modal.classList.add('open');
 }
 
-// ==================== QUÉT & CẬP NHẬT LỊCH TUẦN BẰNG ẢNH CHỤP ====================
+// ==================== QUÉT ĐA ẢNH TKB NHIỀU NƠI & GẮN ĐÚNG NGÀY THÁNG ====================
 const photoState = {
-  img: null,
-  rotation: 0, // 0, 90, 180, 270
-  crop: { x: 0.02, y: 0.02, w: 0.96, h: 0.96 },
+  nextPhotoId: 1,
+  queue: [], // [{ id, fileName, thumbUrl, img, rotation, crop, groupType, placeLabel, scannedCount }]
+  activeIdx: -1,
   scannedRows: [],
 };
+
+function getActivePhotoItem() {
+  if (photoState.activeIdx >= 0 && photoState.activeIdx < photoState.queue.length) {
+    return photoState.queue[photoState.activeIdx];
+  }
+  return null;
+}
+
+function getDefaultPlaceLabelForGroup(groupType) {
+  const s = state.bootstrap?.settings || {};
+  if (groupType === 'secondary') return s.secondary_group_title || 'Trung Tâm / Ca Phụ';
+  if (groupType === 'personal') return 'Cơ Sở Khác / Lịch Riêng';
+  return s.primary_group_title || 'Trường / Việc Chính';
+}
+
+function computeDateForWeekdayFromAnchor(anchorIso, weekday) {
+  const baseIso = /^\d{4}-\d{2}-\d{2}$/.test(anchorIso) ? anchorIso : todayISO();
+  const mondayIso = window.ImageScheduleScanner.getMondayOfISO(baseIso);
+  return window.ImageScheduleScanner.addDaysISO(mondayIso, Number(weekday || 0));
+}
+
+function formatVNDateShort(iso) {
+  if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return '';
+  const [y, m, d] = iso.split('-');
+  return `${d}/${m}/${y}`;
+}
 
 function openPhotoScannerModal() {
   const savedKey = localStorage.getItem('lnv_gemini_api_key') || '';
   document.getElementById('geminiApiKeyInput').value = savedKey;
-  document.getElementById('photoScanModal').classList.add('open');
+  const effInput = document.getElementById('photoEffectiveDate');
+  if (!effInput.value) {
+    effInput.value = window.ImageScheduleScanner.getMondayOfISO(state.selectedDate || todayISO());
+  }
+  const activeItem = getActivePhotoItem();
+  if (!activeItem) {
+    const gt = document.getElementById('photoTargetGroup').value;
+    document.getElementById('photoPlaceLabel').placeholder = `VD: ${getDefaultPlaceLabelForGroup(gt)}`;
+  }
+  const modalEl = document.getElementById('photoScanModal');
+  modalEl.classList.add('open');
+  const cardEl = modalEl.querySelector('.modal-card');
+  if (cardEl) cardEl.scrollTop = 0;
 }
 
 function getRotatedDimensions(img, rot) {
@@ -522,21 +628,23 @@ function drawRotatedSourceToCanvas(img, rot, targetCanvas, maxDim = 0) {
 }
 
 function updateCropOverlayDOM() {
+  const item = getActivePhotoItem();
+  if (!item) return;
   const overlay = document.getElementById('cropRectOverlay');
-  const { x, y, w, h } = photoState.crop;
+  const { x, y, w, h } = item.crop;
   overlay.style.left = `${x * 100}%`;
   overlay.style.top = `${y * 100}%`;
   overlay.style.width = `${w * 100}%`;
   overlay.style.height = `${h * 100}%`;
 }
 
-function getFullResCroppedCanvas() {
+function getFullResCroppedCanvasForItem(item) {
   const fullCanvas = document.createElement('canvas');
-  drawRotatedSourceToCanvas(photoState.img, photoState.rotation, fullCanvas, 2200);
-  const sx = Math.round(photoState.crop.x * fullCanvas.width);
-  const sy = Math.round(photoState.crop.y * fullCanvas.height);
-  const sw = Math.max(40, Math.round(photoState.crop.w * fullCanvas.width));
-  const sh = Math.max(40, Math.round(photoState.crop.h * fullCanvas.height));
+  drawRotatedSourceToCanvas(item.img, item.rotation, fullCanvas, 2200);
+  const sx = Math.round(item.crop.x * fullCanvas.width);
+  const sy = Math.round(item.crop.y * fullCanvas.height);
+  const sw = Math.max(40, Math.round(item.crop.w * fullCanvas.width));
+  const sh = Math.max(40, Math.round(item.crop.h * fullCanvas.height));
 
   const cropped = document.createElement('canvas');
   cropped.width = sw;
@@ -545,42 +653,264 @@ function getFullResCroppedCanvas() {
   return cropped;
 }
 
+function renderPhotoQueueStrip() {
+  const wrap = document.getElementById('photoQueueWrap');
+  const strip = document.getElementById('photoQueueStrip');
+  const countTxt = document.getElementById('photoQueueCountText');
+  const btnAll = document.getElementById('btnRunAllPhotosScan');
+  const fileLabel = document.getElementById('photoFileNameLabel');
+
+  if (photoState.queue.length === 0) {
+    strip.innerHTML = '';
+    wrap.style.display = 'none';
+    document.getElementById('photoCropSection').style.display = 'none';
+    btnAll.style.display = 'none';
+    fileLabel.textContent = 'Chạm để chụp hoặc chọn 1 / nhiều ảnh TKB';
+    return;
+  }
+
+  wrap.style.display = 'block';
+  countTxt.textContent = `Đã tải ${photoState.queue.length} ảnh TKB — Chạm từng ảnh để đặt tên nơi & cắt vùng:`;
+  fileLabel.textContent = photoState.queue.length === 1
+    ? `Đã chọn: ${photoState.queue[0].fileName}`
+    : `Đã tải ${photoState.queue.length} ảnh TKB từ các nơi`;
+
+  if (photoState.queue.length >= 2) {
+    btnAll.style.display = 'inline-flex';
+    btnAll.textContent = `⚡ Quét Gộp Tất Cả ${photoState.queue.length} Ảnh TKB Đã Tải`;
+  } else {
+    btnAll.style.display = 'none';
+  }
+
+  strip.innerHTML = '';
+  photoState.queue.forEach((item, idx) => {
+    const card = document.createElement('div');
+    card.className = 'pq-thumb-card' + (idx === photoState.activeIdx ? ' active' : '');
+    const titleStr = item.placeLabel || `Nơi ${idx + 1}`;
+    const statusStr = item.scannedCount !== null
+      ? `✅ ${item.scannedCount} mục`
+      : '⏳ Chờ đọc';
+
+    card.innerHTML = `
+      <button type="button" class="pq-remove-btn" title="Bỏ ảnh này">✕</button>
+      <img src="${item.thumbUrl}" alt="${titleStr}" />
+      <div class="pq-thumb-title">${idx + 1}. ${titleStr}</div>
+      <div class="pq-thumb-status">${statusStr}</div>
+    `;
+    card.onclick = (ev) => {
+      if (ev.target.closest('.pq-remove-btn')) return;
+      selectActivePhotoInQueue(idx);
+    };
+    card.querySelector('.pq-remove-btn').onclick = (ev) => {
+      ev.stopPropagation();
+      const removed = photoState.queue.splice(idx, 1)[0];
+      if (removed) {
+        photoState.scannedRows = photoState.scannedRows.filter((r) => r.source_photo_id !== removed.id);
+      }
+      if (photoState.activeIdx >= photoState.queue.length) {
+        photoState.activeIdx = photoState.queue.length - 1;
+      }
+      renderPhotoQueueStrip();
+      if (photoState.activeIdx >= 0) {
+        selectActivePhotoInQueue(photoState.activeIdx);
+      }
+      renderScannedReviewRows();
+    };
+    strip.appendChild(card);
+  });
+}
+
+function selectActivePhotoInQueue(idx) {
+  if (idx < 0 || idx >= photoState.queue.length) return;
+  photoState.activeIdx = idx;
+  const item = photoState.queue[idx];
+
+  document.getElementById('photoTargetGroup').value = item.groupType;
+  document.getElementById('photoPlaceLabel').value = item.placeLabel;
+  document.getElementById('photoPlaceLabel').placeholder = `VD: ${getDefaultPlaceLabelForGroup(item.groupType)}`;
+
+  const previewCanvas = document.getElementById('photoPreviewCanvas');
+  drawRotatedSourceToCanvas(item.img, item.rotation, previewCanvas, 920);
+  document.getElementById('photoCropSection').style.display = 'block';
+  updateCropOverlayDOM();
+  renderPhotoQueueStrip();
+}
+
 function renderScannedReviewRows() {
+  const sec = document.getElementById('scannedReviewSection');
   const wrap = document.getElementById('scannedItemsTable');
   document.getElementById('scannedCountNum').textContent = photoState.scannedRows.length;
+
+  const distinctPlaces = [...new Set(photoState.scannedRows.map((r) => r.place_label).filter(Boolean))];
+  document.getElementById('scannedPlacesSummary').textContent =
+    distinctPlaces.length > 0 ? `${distinctPlaces.length} nơi: ${distinctPlaces.join(', ')}` : '1 nơi';
+
+  if (photoState.scannedRows.length === 0) {
+    wrap.innerHTML = '';
+    return;
+  }
+  sec.style.display = 'block';
   wrap.innerHTML = '';
 
   const wOpts = ['Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy', 'Chủ Nhật'];
+  const anchorIso = document.getElementById('photoEffectiveDate').value || todayISO();
 
   photoState.scannedRows.forEach((row, idx) => {
+    if (!row.task_date) {
+      row.task_date = computeDateForWeekdayFromAnchor(anchorIso, row.weekday);
+    }
     const div = document.createElement('div');
-    div.className = 'scanned-row';
+    div.className = `scanned-row-card group-${row.group_type || 'primary'}`;
     const optionsHtml = wOpts
       .map((label, wIdx) => `<option value="${wIdx}"${Number(row.weekday) === wIdx ? ' selected' : ''}>${label}</option>`)
       .join('');
 
     div.innerHTML = `
-      <select class="sr-wday">${optionsHtml}</select>
-      <div class="scanned-time-pair">
-        <input type="text" class="sr-start" value="${row.start_time || '07:00'}" placeholder="07:00" />
-        <span>-</span>
-        <input type="text" class="sr-end" value="${row.end_time || ''}" placeholder="07:45" />
+      <div class="sr-top-line">
+        <input type="date" class="sr-date" value="${row.task_date}" title="Ngày tháng áp dụng" />
+        <select class="sr-wday" title="Thứ trong tuần">${optionsHtml}</select>
+        <button type="button" class="mini-btn sr-del" title="Xóa dòng này" style="width:34px;height:36px;">✕</button>
+      </div>
+      <div class="sr-mid-line">
+        <div class="scanned-time-pair">
+          <input type="text" class="sr-start" value="${row.start_time || '07:00'}" placeholder="07:00" />
+          <span>→</span>
+          <input type="text" class="sr-end" value="${row.end_time || ''}" placeholder="07:45" />
+        </div>
+        <input type="text" class="sr-place" value="${(row.place_label || '').replace(/"/g, '&quot;')}" placeholder="Tên trường / trung tâm..." />
       </div>
       <div class="sr-title-wrap">
-        <input type="text" class="sr-title" value="${(row.title || '').replace(/"/g, '&quot;')}" placeholder="Tên lớp / Công việc..." />
+        <input type="text" class="sr-title" value="${(row.title || '').replace(/"/g, '&quot;')}" placeholder="Tên lớp / Môn / Công việc..." />
       </div>
-      <button type="button" class="mini-btn sr-del" title="Xóa dòng này" style="width:30px;height:30px;">✕</button>
     `;
 
-    div.querySelector('.sr-wday').onchange = (e) => { row.weekday = Number(e.target.value); };
+    const dateInp = div.querySelector('.sr-date');
+    const wdaySel = div.querySelector('.sr-wday');
+
+    dateInp.onchange = (e) => {
+      const val = e.target.value;
+      if (/^\d{4}-\d{2}-\d{2}$/.test(val)) {
+        row.task_date = val;
+        row.hasExplicitDate = true;
+        row.weekday = window.ImageScheduleScanner.isoToWeekdayMonday0(val);
+        wdaySel.value = String(row.weekday);
+      }
+    };
+
+    wdaySel.onchange = (e) => {
+      const newWd = Number(e.target.value);
+      row.weekday = newWd;
+      const baseRef = row.task_date || document.getElementById('photoEffectiveDate').value || todayISO();
+      row.task_date = computeDateForWeekdayFromAnchor(baseRef, newWd);
+      dateInp.value = row.task_date;
+    };
+
     div.querySelector('.sr-start').onchange = (e) => { row.start_time = e.target.value.trim(); };
     div.querySelector('.sr-end').onchange = (e) => { row.end_time = e.target.value.trim(); };
+    div.querySelector('.sr-place').oninput = (e) => { row.place_label = e.target.value.trim(); };
     div.querySelector('.sr-title').oninput = (e) => { row.title = e.target.value; };
     div.querySelector('.sr-del').onclick = () => {
       photoState.scannedRows.splice(idx, 1);
       renderScannedReviewRows();
     };
     wrap.appendChild(div);
+  });
+}
+
+async function scanSinglePhotoQueueItem(item, onProg) {
+  const apiKey = document.getElementById('geminiApiKeyInput').value.trim();
+  if (apiKey) localStorage.setItem('lnv_gemini_api_key', apiKey);
+  const periodPreset = document.getElementById('photoPeriodPreset').value;
+  const nameFilter = document.getElementById('photoNameFilter').value.trim();
+  const effInput = document.getElementById('photoEffectiveDate');
+  const fallbackYear = effInput.value ? Number(effInput.value.slice(0, 4)) : new Date().getFullYear();
+
+  const croppedCanvas = getFullResCroppedCanvasForItem(item);
+  const scanOpts = { periodPreset, nameFilter, fallbackYear };
+
+  let extracted = [];
+  if (apiKey) {
+    extracted = await window.ImageScheduleScanner.scanWithGeminiVision(croppedCanvas, apiKey, item.groupType, onProg, scanOpts);
+  } else {
+    extracted = await window.ImageScheduleScanner.scanWithLocalVietnameseOCR(croppedCanvas, item.groupType, onProg, scanOpts);
+  }
+
+  // Nếu trên ảnh có ghi rõ ngày áp dụng ("Có tác dụng 14/12/26", "T2 15/12"...), tự cập nhật ô Ngày áp dụng!
+  let anchorForThisPhoto = effInput.value || todayISO();
+  const banner = document.getElementById('detectedDateBanner');
+  if (extracted.detectedAnchorDate) {
+    anchorForThisPhoto = extracted.detectedAnchorDate;
+    effInput.value = extracted.rawDetectedDate || extracted.detectedAnchorDate;
+    banner.style.display = 'block';
+    banner.textContent = `✨ Đã phát hiện ngày trên ảnh (${formatVNDateShort(effInput.value)}) — Tự động gắn từng Thứ vào đúng Ngày/Tháng!`;
+  }
+
+  const resolvedPlace = (item.placeLabel || '').trim() || getDefaultPlaceLabelForGroup(item.groupType);
+  item.scannedCount = extracted.length;
+
+  // Thay thế kết quả cũ của riêng bức ảnh này (giữ nguyên kết quả đã quét của các bức ảnh nơi khác!)
+  photoState.scannedRows = photoState.scannedRows.filter((r) => r.source_photo_id !== item.id);
+
+  const mappedRows = extracted.map((it) => {
+    const hasExp = Boolean(it.exact_date);
+    const tDate = hasExp ? it.exact_date : computeDateForWeekdayFromAnchor(anchorForThisPhoto, it.weekday);
+    return {
+      source_photo_id: item.id,
+      weekday: Number(it.weekday ?? 0),
+      task_date: tDate,
+      hasExplicitDate: hasExp,
+      group_type: item.groupType,
+      place_label: resolvedPlace,
+      period_label: it.period_label || '',
+      start_time: it.start_time || '07:00',
+      end_time: it.end_time || '',
+      title: it.title || '',
+      location: it.location || '',
+      subtitle: it.subtitle || '',
+    };
+  });
+
+  photoState.scannedRows.push(...mappedRows);
+  photoState.scannedRows.sort((a, b) => (a.task_date + a.start_time).localeCompare(b.task_date + b.start_time));
+  return mappedRows.length;
+}
+
+function loadImageFileAsQueueItem(file, indexHint) {
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const lower = (file.name || '').toLowerCase();
+      let guessedGroup = indexHint === 0 && photoState.queue.length === 0
+        ? document.getElementById('photoTargetGroup').value
+        : 'secondary';
+      if (/them|trung[-_\s]?tam|center|toi/.test(lower)) guessedGroup = 'secondary';
+      else if (/truong|tkb|school|chinh/.test(lower) && photoState.queue.length === 0) guessedGroup = 'primary';
+      else if (photoState.queue.length >= 2) guessedGroup = 'secondary';
+
+      const cleanBaseName = (file.name || '')
+        .replace(/\.[^.]+$/, '')
+        .replace(/[_-]+/g, ' ')
+        .trim();
+
+      const defaultPlace = photoState.queue.length === 0 && indexHint === 0
+        ? (document.getElementById('photoPlaceLabel').value.trim() || getDefaultPlaceLabelForGroup(guessedGroup))
+        : (cleanBaseName.length >= 3 && cleanBaseName.length <= 28 ? cleanBaseName : `${getDefaultPlaceLabelForGroup(guessedGroup)} #${photoState.queue.length + 1}`);
+
+      resolve({
+        id: photoState.nextPhotoId++,
+        fileName: file.name,
+        thumbUrl: url,
+        img,
+        rotation: 0,
+        crop: { x: 0.02, y: 0.02, w: 0.96, h: 0.96 },
+        groupType: guessedGroup,
+        placeLabel: defaultPlace,
+        scannedCount: null,
+      });
+    };
+    img.onerror = () => resolve(null);
+    img.src = url;
   });
 }
 
@@ -595,33 +925,75 @@ function initPhotoScannerEvents() {
   const previewCanvas = document.getElementById('photoPreviewCanvas');
   const stage = document.getElementById('photoCropStage');
 
-  document.getElementById('photoInput').onchange = (e) => {
-    const file = e.target.files && e.target.files[0];
-    if (!file) return;
-    const url = URL.createObjectURL(file);
-    const img = new Image();
-    img.onload = () => {
-      photoState.img = img;
-      photoState.rotation = 0;
-      photoState.crop = { x: 0.02, y: 0.02, w: 0.96, h: 0.96 };
-      drawRotatedSourceToCanvas(img, 0, previewCanvas, 900);
-      document.getElementById('photoCropSection').style.display = 'block';
-      document.getElementById('scannedReviewSection').style.display = 'none';
-      updateCropOverlayDOM();
-    };
-    img.src = url;
+  document.getElementById('photoInput').onchange = async (e) => {
+    const files = Array.from(e.target.files || []);
+    if (!files.length) return;
+    const firstNewIdx = photoState.queue.length;
+    for (let i = 0; i < files.length; i++) {
+      const qItem = await loadImageFileAsQueueItem(files[i], i);
+      if (qItem) photoState.queue.push(qItem);
+    }
+    e.target.value = '';
+    if (photoState.queue.length > 0) {
+      selectActivePhotoInQueue(Math.min(firstNewIdx, photoState.queue.length - 1));
+      if (files.length > 1) {
+        showToast(`📸 Đã tải ${files.length} ảnh TKB! Bạn có thể bấm "Quét Gộp Tất Cả" hoặc cắt từng ảnh.`);
+      }
+    }
+  };
+
+  document.getElementById('photoTargetGroup').onchange = (e) => {
+    const item = getActivePhotoItem();
+    const gt = e.target.value;
+    const placeInp = document.getElementById('photoPlaceLabel');
+    placeInp.placeholder = `VD: ${getDefaultPlaceLabelForGroup(gt)}`;
+    if (item) {
+      item.groupType = gt;
+      for (const r of photoState.scannedRows) {
+        if (r.source_photo_id === item.id) r.group_type = gt;
+      }
+      renderPhotoQueueStrip();
+      renderScannedReviewRows();
+    }
+  };
+
+  document.getElementById('photoPlaceLabel').oninput = (e) => {
+    const item = getActivePhotoItem();
+    if (item) {
+      item.placeLabel = e.target.value;
+      const resolved = item.placeLabel.trim() || getDefaultPlaceLabelForGroup(item.groupType);
+      for (const r of photoState.scannedRows) {
+        if (r.source_photo_id === item.id) r.place_label = resolved;
+      }
+      renderPhotoQueueStrip();
+    }
+  };
+
+  // Khi người dùng đổi Ngày/Tuần bắt đầu áp dụng -> Tự động dời tất cả các dòng theo Thứ về đúng tuần mới!
+  document.getElementById('photoEffectiveDate').onchange = (e) => {
+    const anchorVal = e.target.value;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(anchorVal)) return;
+    for (const r of photoState.scannedRows) {
+      if (!r.hasExplicitDate) {
+        r.task_date = computeDateForWeekdayFromAnchor(anchorVal, r.weekday);
+      }
+    }
+    renderScannedReviewRows();
   };
 
   document.getElementById('btnRotatePhoto').onclick = () => {
-    if (!photoState.img) return;
-    photoState.rotation = (photoState.rotation + 90) % 360;
-    drawRotatedSourceToCanvas(photoState.img, photoState.rotation, previewCanvas, 900);
-    photoState.crop = { x: 0.02, y: 0.02, w: 0.96, h: 0.96 };
+    const item = getActivePhotoItem();
+    if (!item) return;
+    item.rotation = (item.rotation + 90) % 360;
+    drawRotatedSourceToCanvas(item.img, item.rotation, previewCanvas, 920);
+    item.crop = { x: 0.02, y: 0.02, w: 0.96, h: 0.96 };
     updateCropOverlayDOM();
   };
 
   document.getElementById('btnFullCropPhoto').onclick = () => {
-    photoState.crop = { x: 0.01, y: 0.01, w: 0.98, h: 0.98 };
+    const item = getActivePhotoItem();
+    if (!item) return;
+    item.crop = { x: 0.01, y: 0.01, w: 0.98, h: 0.98 };
     updateCropOverlayDOM();
   };
 
@@ -632,16 +1004,19 @@ function initPhotoScannerEvents() {
 
   const overlay = document.getElementById('cropRectOverlay');
   overlay.addEventListener('pointerdown', (e) => {
+    const item = getActivePhotoItem();
+    if (!item) return;
     e.preventDefault();
     overlay.setPointerCapture(e.pointerId);
     const rect = stage.getBoundingClientRect();
     dragMode = e.target.dataset.dir || 'move';
     startPt = { x: (e.clientX - rect.left) / rect.width, y: (e.clientY - rect.top) / rect.height };
-    startCrop = { ...photoState.crop };
+    startCrop = { ...item.crop };
   });
 
   overlay.addEventListener('pointermove', (e) => {
-    if (!dragMode) return;
+    const item = getActivePhotoItem();
+    if (!dragMode || !item) return;
     const rect = stage.getBoundingClientRect();
     const curX = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
     const curY = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
@@ -671,7 +1046,7 @@ function initPhotoScannerEvents() {
         h = Math.max(minSize, Math.min(1 - y, h + dy));
       }
     }
-    photoState.crop = { x, y, w, h };
+    item.crop = { x, y, w, h };
     updateCropOverlayDOM();
   });
 
@@ -679,74 +1054,116 @@ function initPhotoScannerEvents() {
   overlay.addEventListener('pointerup', endDrag);
   overlay.addEventListener('pointercancel', endDrag);
 
-  // Thực hiện Quét Ảnh Bảng Lịch
-  document.getElementById('btnRunPhotoScan').onclick = async () => {
-    if (!photoState.img) {
-      showToast('Vui lòng chọn ảnh Thời khóa biểu trước!');
+  const runScanBatch = async (itemsToScan) => {
+    if (!itemsToScan.length) {
+      showToast('Vui lòng chọn ít nhất 1 ảnh Thời khóa biểu trước!');
       return;
     }
-    const groupType = document.getElementById('photoTargetGroup').value;
-    const apiKey = document.getElementById('geminiApiKeyInput').value.trim();
-    if (apiKey) localStorage.setItem('lnv_gemini_api_key', apiKey);
-
     const progWrap = document.getElementById('scanProgressWrap');
     const progText = document.getElementById('scanProgressText');
     const progFill = document.getElementById('scanProgressFill');
     progWrap.style.display = 'block';
     progFill.style.width = '5%';
 
-    const onProg = (pct, msg) => {
-      progFill.style.width = `${pct}%`;
-      progText.textContent = msg;
-    };
-
     try {
-      const croppedCanvas = getFullResCroppedCanvas();
-      let extracted = [];
-      if (apiKey) {
-        extracted = await window.ImageScheduleScanner.scanWithGeminiVision(croppedCanvas, apiKey, groupType, onProg);
-      } else {
-        extracted = await window.ImageScheduleScanner.scanWithLocalVietnameseOCR(croppedCanvas, groupType, onProg);
+      let totalFound = 0;
+      for (let i = 0; i < itemsToScan.length; i++) {
+        const it = itemsToScan[i];
+        const prefix = itemsToScan.length > 1 ? `[Ảnh ${i + 1}/${itemsToScan.length} - ${it.placeLabel}] ` : '';
+        const count = await scanSinglePhotoQueueItem(it, (pct, msg) => {
+          const overallPct = Math.round(((i + pct / 100) / itemsToScan.length) * 100);
+          progFill.style.width = `${overallPct}%`;
+          progText.textContent = `${prefix}${msg}`;
+        });
+        totalFound += count;
       }
-      onProg(100, `Hoàn tất! Đã nhận diện ${extracted.length} mục lịch tuần.`);
-      photoState.scannedRows = extracted.length > 0 ? extracted : [
-        { weekday: 0, period_label: 'Tiết 1', start_time: '07:00', end_time: '07:45', title: '' },
-      ];
+
+      progFill.style.width = '100%';
+      progText.textContent = `Hoàn tất! Đang tổng hợp ${photoState.scannedRows.length} mục lịch...`;
+
+      if (photoState.scannedRows.length === 0) {
+        const active = getActivePhotoItem();
+        const anchorIso = document.getElementById('photoEffectiveDate').value || todayISO();
+        photoState.scannedRows.push({
+          source_photo_id: active ? active.id : 0,
+          weekday: 0,
+          task_date: computeDateForWeekdayFromAnchor(anchorIso, 0),
+          hasExplicitDate: false,
+          group_type: active ? active.groupType : 'primary',
+          place_label: active ? active.placeLabel : getDefaultPlaceLabelForGroup('primary'),
+          period_label: 'Tiết 1',
+          start_time: '07:00',
+          end_time: '07:45',
+          title: '',
+        });
+        showToast('Ảnh hơi mờ hoặc chưa khoanh sát bảng — bạn có thể khoanh lại hoặc điền trực tiếp bên dưới.');
+      } else if (itemsToScan.length > 1) {
+        showToast(`✨ Đã đọc gộp ${totalFound} mục từ ${itemsToScan.length} ảnh TKB các nơi!`);
+      }
+
       document.getElementById('scannedReviewSection').style.display = 'block';
+      renderPhotoQueueStrip();
       renderScannedReviewRows();
-      if (extracted.length === 0) {
-        showToast('Ảnh hơi mờ hoặc chưa khoanh sát bảng — bạn có thể khoanh sát lại hoặc tự điền dòng bên dưới.');
-      }
     } catch (err) {
       showToast(`❌ Lỗi quét ảnh: ${err.message}`);
     } finally {
-      setTimeout(() => { progWrap.style.display = 'none'; }, 1200);
+      setTimeout(() => { progWrap.style.display = 'none'; }, 1100);
     }
   };
 
+  document.getElementById('btnRunPhotoScan').onclick = () => {
+    const active = getActivePhotoItem();
+    runScanBatch(active ? [active] : []);
+  };
+
+  document.getElementById('btnRunAllPhotosScan').onclick = () => {
+    runScanBatch([...photoState.queue]);
+  };
+
   document.getElementById('btnAddScannedRow').onclick = () => {
+    const active = getActivePhotoItem();
+    const gt = active ? active.groupType : document.getElementById('photoTargetGroup').value;
+    const place = active ? active.placeLabel : (document.getElementById('photoPlaceLabel').value.trim() || getDefaultPlaceLabelForGroup(gt));
+    const anchorIso = document.getElementById('photoEffectiveDate').value || todayISO();
     photoState.scannedRows.push({
+      source_photo_id: active ? active.id : 0,
       weekday: 0,
+      task_date: computeDateForWeekdayFromAnchor(anchorIso, 0),
+      hasExplicitDate: false,
+      group_type: gt,
+      place_label: place,
       period_label: '',
-      start_time: '07:00',
-      end_time: '07:45',
+      start_time: gt === 'secondary' ? '17:45' : '07:00',
+      end_time: gt === 'secondary' ? '19:15' : '07:45',
       title: '',
     });
     renderScannedReviewRows();
   };
 
+  document.getElementById('btnClearScannedRows').onclick = () => {
+    photoState.scannedRows = [];
+    photoState.queue.forEach((q) => { q.scannedCount = null; });
+    document.getElementById('scannedReviewSection').style.display = 'none';
+    document.getElementById('detectedDateBanner').style.display = 'none';
+    renderPhotoQueueStrip();
+  };
+
   document.getElementById('btnSaveScannedSchedule').onclick = () => {
-    const groupType = document.getElementById('photoTargetGroup').value;
-    const mode = document.getElementById('scannedSaveMode').value;
-    const count = window.LocalEngine.applyScannedWeeklyItems(photoState.scannedRows, mode, groupType);
-    if (count === 0) {
-      showToast('Chưa có dòng lịch nào có nội dung để lưu!');
+    const saveMode = document.getElementById('scannedSaveMode').value;
+    const effectiveFrom = document.getElementById('photoEffectiveDate').value || todayISO();
+    const res = window.LocalEngine.applyScannedScheduleSmart(photoState.scannedRows, {
+      saveMode,
+      effectiveFrom,
+    });
+    if (res.added === 0) {
+      showToast('Chưa có dòng lịch mới nào có nội dung để lưu (hoặc lịch đã tồn tại)!');
       return;
     }
+    const placesCount = new Set(photoState.scannedRows.filter((r) => r.title.trim()).map((r) => r.place_label)).size || 1;
     modal.classList.remove('open');
-    showToast(`🎉 Đã cập nhật ${count} mục từ ảnh chụp vào Lịch Tuần!`);
+    showToast(`🎉 Đã thêm ${res.added} mục lịch (${placesCount} nơi) vào đúng ngày tháng!`);
     switchView('view-today');
-    loadDay(state.selectedDate, true);
+    loadDay(res.earliestDate || state.selectedDate, true);
   };
 }
 
@@ -763,6 +1180,7 @@ async function runForegroundReminderTick() {
 
 // ==================== KHỞI TẠO BẢN BETA ====================
 document.addEventListener('DOMContentLoaded', async () => {
+  initTactileButtons();
   const savedTheme = localStorage.getItem('lich_theme') || 'light';
   document.documentElement.setAttribute('data-theme', savedTheme);
   document.getElementById('btnThemeToggle').textContent = savedTheme === 'dark' ? '☀️' : '🌙';
@@ -789,6 +1207,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   // Nếu ngay ở màn hình lần đầu người dùng chọn sẵn file Backup .json (có cả Hồ sơ), tự điền luôn Họ tên, Nghề nghiệp, Độ tuổi!
   document.getElementById('obScheduleFile').addEventListener('change', async (ev) => {
     const f = ev.target.files && ev.target.files[0];
+    document.getElementById('obFileNameLabel').textContent = f
+      ? `✅ Đã chọn: ${f.name}`
+      : 'Chạm để nạp tệp Backup (nếu có)';
     if (!f || !f.name.toLowerCase().endsWith('.json')) return;
     try {
       const parsed = JSON.parse(await f.text());
@@ -800,6 +1221,13 @@ document.addEventListener('DOMContentLoaded', async () => {
         showToast(`✨ Đã nhận diện bản Backup của ${ps.display_name}! Bấm Bắt Đầu để khôi phục toàn bộ.`);
       }
     } catch (_) {}
+  });
+
+  document.getElementById('importFileInput').addEventListener('change', (ev) => {
+    const f = ev.target.files && ev.target.files[0];
+    document.getElementById('importFileNameLabel').textContent = f
+      ? `✅ Đã chọn: ${f.name}`
+      : 'Chạm để chọn tệp .json hoặc .xlsx';
   });
 
   const params = new URLSearchParams(window.location.search);
@@ -990,6 +1418,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       const whoMsg = res.restored_profile ? ` cho ${res.restored_profile}` : '';
       showToast(`✅ Đã khôi phục${whoMsg}: ${res.weekly_imported} mục lịch tuần, ${res.tasks_imported} công việc!`);
       fInput.value = '';
+      document.getElementById('importFileNameLabel').textContent = 'Chạm để chọn tệp .json hoặc .xlsx';
       switchView('view-today');
       loadDay(state.selectedDate, true);
     } catch (err) {
