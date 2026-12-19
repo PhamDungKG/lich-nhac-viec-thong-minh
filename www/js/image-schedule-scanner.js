@@ -50,6 +50,11 @@
 
   const DEFAULT_SCHOOL_PERIODS = PERIOD_PRESETS.standard_700;
 
+  // Dùng bộ OCR tiếng Việt đóng gói sẵn trong vendor/tesseract (không cần mạng) nếu có
+  function offlineOcrOptions() {
+    return global.OfflineOcr ? global.OfflineOcr.options() : {};
+  }
+
   function stripAccents(str) {
     return String(str || '')
       .normalize('NFD')
@@ -103,6 +108,7 @@
     s = s.replace(/\b[lI1]2([A-Z])/g, '12$1');
     s = s.replace(/\b1[I1l]2([A-Z]\d{0,2})/g, '12$1');
     s = s.replace(/T+in\s*[-–]?\s*h[ọo]c|Tim\s*h[ọo]c|Tìm\s*h[ọo]c|Trừ\s*h[ọo]c|Tm\s*hục|Tn\s*h[ọo]c|In\.?\s*h[ọo]c/gi, 'Tin học');
+    s = s.replace(/([-–]\s*)T(?:ir|ư|ừ|u|r|i)\s*h[ọo]c/g, '$1Tin học');
     s = s.replace(/Tin\s*học\s+học/gi, 'Tin học');
     s = s.replace(/\b(1[012][A-Z]\d{1,2})\s*-\s*Tin$/gi, '$1 - Tin học');
     s = s.replace(/\b(?:GI|GLE|GL)\s+Tr[íi]/g, 'GD Trí');
@@ -578,7 +584,7 @@
 
     // Dự phòng cho biểu mẫu số 5: Ảnh chụp thông báo / Tin nhắn / Văn bản không kẻ khung
     if (onProgress) onProgress(24, 'Đang đọc văn bản Tiếng Việt tự do...');
-    const result = await global.Tesseract.recognize(workCanvas, 'vie');
+    const result = await global.Tesseract.recognize(workCanvas, 'vie', offlineOcrOptions());
     const words = (result?.data?.words || []).filter((w) => (w.text || '').trim().length > 0);
     const fullText = result?.data?.text || '';
     return extractFromFreeformOrCoordinates(words, fullText, targetW, targetH, groupType, options);
@@ -662,6 +668,7 @@
 
     if (onProgress) onProgress(22, `Đang đọc ${cellPatches.length} ô dữ liệu Tiếng Việt...`);
     const ocrRes = await global.Tesseract.recognize(stackCanvas, 'vie', {
+      ...offlineOcrOptions(),
       logger: (m) => {
         if (m.status === 'recognizing text' && onProgress) {
           const pct = Math.round(24 + (m.progress || 0) * 68);
@@ -718,7 +725,45 @@
       }
     }
 
+    // Ưu tiên bộ đọc cấu trúc chung (ScheduleParser): hiểu "Giáo viên", "Buổi sáng/chiều",
+    // nhiều khối TKB trong 1 ảnh. Không nhận ra thì dùng bộ tách ô cũ bên dưới.
+    const structured = parseCellMatrixWithScheduleParser(cellLines, groupType, options);
+    if (structured && structured.length) return structured;
+
     return parseMultiFormCellMatrix(cellText, cellLines, yLines, numRows, numCols, groupType, options);
+  }
+
+  function parseCellMatrixWithScheduleParser(cellLines, groupType, options = {}) {
+    const SP = global.ScheduleParser;
+    if (!SP) return null;
+    try {
+      const grid = cellLines.map((row) => row.map((lines) => (lines || []).join('\n')));
+      const res = SP.parseGrid(grid, {
+        periodPreset: options.periodPreset || 'standard_700',
+        fallbackYear: options.fallbackYear,
+        ocr: true,
+      });
+      if (!res.items.length || !res.meta.formats.has('grid')) return null;
+      let items = res.items;
+      if (options.nameFilter && res.meta.teachers.length) {
+        const who = SP.pickTeacher(res.meta.teachers, options.nameFilter);
+        if (who) items = items.filter((x) => x.teacher === who);
+      }
+      return items.map((it) => ({
+        weekday: it.weekday,
+        exact_date: it.task_date || '',
+        group_type: groupType,
+        period_label: it.period_label,
+        start_time: it.start_time,
+        end_time: it.end_time,
+        title: cleanOcrCellText(String(it.title || '').replace(/\s*•\s*/g, ' ')),
+        location: '',
+        subtitle: '',
+        teacher: it.teacher || '',
+      }));
+    } catch (e) {
+      return null;
+    }
   }
 
   /**

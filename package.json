@@ -8,7 +8,8 @@
     "cap:init-ios": "npx cap add ios",
     "cap:sync": "npx cap sync",
     "open:android": "npx cap open android",
-    "open:ios": "npx cap open ios"
+    "open:ios": "npx cap open ios",
+    "test": "node --test tests/schedule-parser.test.cjs"
   },
   "dependencies": {
     "@capacitor-community/text-to-speech": "^6.0.0",
