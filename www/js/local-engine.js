@@ -32,7 +32,9 @@
         secondary_group_title: 'Ca Chiều Tối / Trung Tâm',
         show_school_week: '0',
         morning_time: '06:00',
-        advance_minutes: '30',
+        advance_minutes: '60',
+        advance_enabled: '1',
+        reminder_v2: '1',
         prev_day_time: '20:00',
         voice_name: 'vi-VN-HoaiMyNeural',
         auto_speak: '1',
@@ -53,10 +55,17 @@
       if (raw) {
         const parsed = JSON.parse(raw);
         const def = createDefaultStore();
+        const oldSettings = parsed.settings || {};
+        const settings = { ...def.settings, ...oldSettings };
+        // Nâng cấp 1 lần: mặc định cũ "nhắc trước 30 phút" -> "nhắc trước 1 tiếng"
+        if (oldSettings.reminder_v2 !== '1') {
+          if (!oldSettings.advance_minutes || String(oldSettings.advance_minutes) === '30') settings.advance_minutes = '60';
+          settings.reminder_v2 = '1';
+        }
         return {
           ...def,
           ...parsed,
-          settings: { ...def.settings, ...(parsed.settings || {}) },
+          settings,
           weekly: Array.isArray(parsed.weekly) ? parsed.weekly : [],
           tasks: Array.isArray(parsed.tasks) ? parsed.tasks : [],
           firedKeys: parsed.firedKeys || {},
@@ -134,6 +143,28 @@
       else if (padded.includes(' văn ')) prefix = 'Thầy ';
     }
     return `Chào ${period}, ${prefix}${name}!`;
+  }
+
+  /** 60 -> "1 tiếng", 90 -> "1 tiếng 30 phút", 45 -> "45 phút" */
+  function formatLeadTime(mins) {
+    const m = Math.max(0, Math.round(Number(mins) || 0));
+    const h = Math.floor(m / 60);
+    const r = m % 60;
+    if (h && r) return `${h} tiếng ${r} phút`;
+    if (h) return `${h} tiếng`;
+    return `${r} phút`;
+  }
+
+  /** "07:30" -> "7 giờ 30", "14:00" -> "14 giờ" (để đọc to cho tự nhiên) */
+  function timeToSpeech(hhmm) {
+    const [h, m] = String(hhmm || '').split(':').map(Number);
+    if (Number.isNaN(h)) return hhmm || '';
+    return m ? `${h} giờ ${m}` : `${h} giờ`;
+  }
+
+  function getAdvanceMinutes(settings) {
+    const n = Number((settings || store.settings).advance_minutes);
+    return Number.isFinite(n) && n > 0 ? n : 60;
   }
 
   function hhmmToMins(hhmm) {
@@ -895,7 +926,8 @@
     const esc = (s) => String(s || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
     const disp = store.settings.display_name || 'Cá Nhân';
     const [mH, mM] = (store.settings.morning_time || '06:00').split(':').map(Number);
-    const advMin = Number(store.settings.advance_minutes || 30);
+    const advMin = getAdvanceMinutes();
+    const advOn = store.settings.advance_enabled !== '0';
 
     const lines = [
       'BEGIN:VCALENDAR',
@@ -960,13 +992,17 @@
           `DTEND;TZID=Asia/Ho_Chi_Minh:${dtE}`,
           `SUMMARY:${esc(sum)}`,
           `LOCATION:${esc(ev.location)}`,
-          `DESCRIPTION:${esc((ev.group_label || '') + '\n' + (ev.subtitle || ''))}`,
-          'BEGIN:VALARM',
-          `TRIGGER:-PT${advMin}M`,
-          'ACTION:DISPLAY',
-          `DESCRIPTION:${esc(`Còn ${advMin} phút: ${sum}`)}`,
-          'END:VALARM'
+          `DESCRIPTION:${esc((ev.group_label || '') + '\n' + (ev.subtitle || ''))}`
         );
+        if (advOn && ev.remind_30m) {
+          lines.push(
+            'BEGIN:VALARM',
+            `TRIGGER:-PT${advMin}M`,
+            'ACTION:DISPLAY',
+            `DESCRIPTION:${esc(`Còn ${formatLeadTime(advMin)}: ${sum}`)}`,
+            'END:VALARM'
+          );
+        }
 
         if (ev.kind === 'custom' && ev.remind_1day) {
           lines.push(
@@ -994,7 +1030,7 @@
     const now = new Date();
     const todayStr = formatISODate(now);
     const hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-    const advMin = Number(store.settings.advance_minutes || 30);
+    const advMin = getAdvanceMinutes();
     const due = [];
 
     const bundle = buildDayBundle(todayStr);
@@ -1011,23 +1047,35 @@
       }
     }
 
-    const nowMins = now.getHours() * 60 + now.getMinutes();
-    for (const ev of bundle.events) {
-      if (ev.completed || !ev.remind_30m) continue;
-      const remindMins = hhmmToMins(ev.start) - advMin;
-      if (nowMins === remindMins) {
-        const key = `adv_${ev.id}`;
-        if (!store.firedKeys[key]) {
-          store.firedKeys[key] = Date.now();
-          due.push({
-            title: `⏰ Còn ${advMin}p (${ev.start}): ${ev.title}`,
-            body: `${ev.group_label}\n${ev.subtitle || ev.location || ''}`,
-            speech: `Nhắc bạn: Còn ${advMin} phút nữa, lúc ${ev.start.replace(':', ' giờ ')}, có lịch ${ev.title}.`,
-          });
-        }
+    // Nhắc trước giờ (mặc định 1 tiếng). Nếu app được mở muộn (đã qua mốc nhắc nhưng việc chưa bắt đầu)
+    // thì vẫn nhắc ngay 1 lần, kèm số phút còn lại thực tế.
+    if (store.settings.advance_enabled !== '0') {
+      const nowMins = now.getHours() * 60 + now.getMinutes();
+      for (const ev of bundle.events) {
+        if (ev.completed || !ev.remind_30m || !ev.start) continue;
+        const startMins = hhmmToMins(ev.start);
+        const remindMins = startMins - advMin;
+        if (nowMins < remindMins || nowMins >= startMins) continue;
+        const key = `adv_${todayStr}_${ev.id}`;
+        if (store.firedKeys[key]) continue;
+        store.firedKeys[key] = Date.now();
+        const left = formatLeadTime(startMins - nowMins);
+        const where = ev.location ? ` tại ${ev.location}` : '';
+        due.push({
+          title: `⏰ Còn ${left} (${ev.start}): ${ev.title}`,
+          body: `${ev.group_label}\n${ev.subtitle || ev.location || ''}`,
+          speech: `Xin chào bạn. Còn ${left} nữa, lúc ${timeToSpeech(ev.start)}, bạn có lịch ${ev.title}${where}. Hãy chuẩn bị nhé.`,
+        });
       }
     }
 
+    if (due.length > 0) {
+      // Dọn các khóa đã nhắc cũ hơn 3 ngày cho bộ nhớ gọn
+      const cutoff = Date.now() - 3 * 86400000;
+      for (const k of Object.keys(store.firedKeys)) {
+        if (store.firedKeys[k] < cutoff) delete store.firedKeys[k];
+      }
+    }
     if (due.length > 0) saveStore();
     return due;
   }
@@ -1052,5 +1100,7 @@
     exportCalendarIcs,
     checkDueRemindersForeground,
     formatISODate,
+    formatLeadTime,
+    timeToSpeech,
   };
 })(window);
