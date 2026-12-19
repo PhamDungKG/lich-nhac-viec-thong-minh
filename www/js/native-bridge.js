@@ -117,16 +117,68 @@
     browserSpeechFallback(text, onStateChange);
   }
 
-  function browserSpeechFallback(text, onStateChange) {
+  // Danh sách giọng của trình duyệt nạp bất đồng bộ: chờ tối đa ~1.5 giây để tìm giọng Tiếng Việt
+  function loadBrowserVoices() {
+    return new Promise((resolve) => {
+      const synth = global.speechSynthesis;
+      const now = synth.getVoices();
+      if (now && now.length) return resolve(now);
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        synth.removeEventListener && synth.removeEventListener('voiceschanged', finish);
+        resolve(synth.getVoices() || []);
+      };
+      synth.addEventListener && synth.addEventListener('voiceschanged', finish);
+      setTimeout(finish, 1500);
+    });
+  }
+
+  function pickVietnameseVoice(voices) {
+    const vi = voices.filter((v) => v.lang && v.lang.toLowerCase().replace('_', '-').startsWith('vi'));
+    return vi.find((v) => /natural|neural|online|google/i.test(v.name)) || vi[0] || null;
+  }
+
+  // Trình duyệt chặn đọc to khi người dùng chưa chạm vào trang lần nào: giữ lời nhắc lại, chạm lần đầu sẽ đọc
+  let pendingSpeech = null;
+  function hasUserActivation() {
+    const ua = global.navigator && global.navigator.userActivation;
+    return !ua || ua.hasBeenActive;
+  }
+  function queueUntilFirstTouch(text, onStateChange) {
+    const first = !pendingSpeech;
+    pendingSpeech = { text, onStateChange };
+    if (onStateChange) onStateChange(false);
+    if (!first) return;
+    const unlock = () => {
+      ['pointerdown', 'keydown', 'touchstart'].forEach((t) => global.removeEventListener(t, unlock, true));
+      const p = pendingSpeech;
+      pendingSpeech = null;
+      if (p) {
+        if (p.onStateChange) p.onStateChange(true);
+        browserSpeechFallback(p.text, p.onStateChange);
+      }
+    };
+    ['pointerdown', 'keydown', 'touchstart'].forEach((t) => global.addEventListener(t, unlock, true));
+    if (global.dispatchEvent) {
+      try { global.dispatchEvent(new CustomEvent('lnv-speech-blocked')); } catch (_) {}
+    }
+  }
+
+  async function browserSpeechFallback(text, onStateChange) {
     if (!('speechSynthesis' in global)) {
       if (onStateChange) onStateChange(false);
+      return;
+    }
+    if (!hasUserActivation()) {
+      queueUntilFirstTouch(text, onStateChange);
       return;
     }
     const utter = new SpeechSynthesisUtterance(text);
     utter.lang = 'vi-VN';
     utter.rate = 1.0;
-    const voices = global.speechSynthesis.getVoices();
-    const vi = voices.find((v) => v.lang && v.lang.toLowerCase().startsWith('vi'));
+    const vi = pickVietnameseVoice(await loadBrowserVoices());
     if (vi) utter.voice = vi;
     utter.onend = () => { if (onStateChange) onStateChange(false); };
     utter.onerror = () => { if (onStateChange) onStateChange(false); };
@@ -176,7 +228,7 @@
         vibrate: [200, 100, 200],
         tag: 'lnv-' + Date.now(),
         renotify: true,
-        data: { url: './?autovoice=1', speech: speechText || '' },
+        data: { url: './?autovoice=1' + (speechText ? '&speech=' + encodeURIComponent(speechText.slice(0, 600)) : ''), speech: speechText || '' },
       };
       try {
         if (swReg && swReg.showNotification) {
@@ -211,7 +263,12 @@
       const now = new Date();
       const [mH, mM] = (settings.morning_time || '06:00').split(':').map(Number);
       const [pH, pM] = (settings.prev_day_time || '20:00').split(':').map(Number);
-      const advMin = Number(settings.advance_minutes || 30);
+      const advNum = Number(settings.advance_minutes);
+      const advMin = Number.isFinite(advNum) && advNum > 0 ? advNum : 60;
+      const advOn = settings.advance_enabled !== '0';
+      const fmtLead = (global.LocalEngine && global.LocalEngine.formatLeadTime) || ((m) => `${m} phút`);
+      const fmtTime = (global.LocalEngine && global.LocalEngine.timeToSpeech) || ((t) => t.replace(':', ' giờ '));
+      const leadTxt = fmtLead(advMin);
       const notifications = [];
       let nextId = 1001;
 
@@ -235,19 +292,20 @@
           }
         }
 
-        // 2. Nhắc trước 30 phút cho từng tiết / ca / việc
+        // 2. Nhắc trước giờ (mặc định 1 tiếng) cho từng tiết / ca / việc — có thể tắt trong Cài đặt
         for (const ev of bundle.events) {
-          if (ev.completed || !ev.remind_30m) continue;
+          if (!advOn || ev.completed || !ev.remind_30m || !ev.start) continue;
           const [sh, sm] = ev.start.split(':').map(Number);
           const remindAt = new Date(d.getFullYear(), d.getMonth(), d.getDate(), sh, sm, 0);
           remindAt.setMinutes(remindAt.getMinutes() - advMin);
           if (remindAt > now) {
             const icon = ev.group_type === 'secondary' ? '📐' : (ev.group_type === 'primary' ? '🏫' : '📌');
             const bodyTxt = `${ev.group_label} • ${ev.start}${ev.end ? ' - ' + ev.end : ''}\n${ev.subtitle || ev.location || ''}`;
-            const speechTxt = `Còn ${advMin} phút nữa, lúc ${ev.start.replace(':', ' giờ ')}, có lịch ${ev.title}.`;
+            const where = ev.location ? ` tại ${ev.location}` : '';
+            const speechTxt = `Xin chào bạn. Còn ${leadTxt} nữa, lúc ${fmtTime(ev.start)}, bạn có lịch ${ev.title}${where}. Hãy chuẩn bị nhé.`;
             notifications.push({
               id: nextId++,
-              title: `${icon} Còn ${advMin}p (${ev.start}): ${ev.title}`,
+              title: `${icon} Còn ${leadTxt} (${ev.start}): ${ev.title}`,
               body: bodyTxt,
               largeBody: bodyTxt,
               schedule: { at: remindAt, allowWhileIdle: true },
@@ -275,6 +333,9 @@
         }
       }
 
+      // Sắp theo thời gian rồi mới lấy 60 thông báo gần nhất (iOS giới hạn 64 thông báo chờ),
+      // để các lời nhắc sắp tới không bị bỏ sót vì danh sách bị cắt theo thứ tự thêm vào.
+      notifications.sort((a, b) => a.schedule.at - b.schedule.at);
       if (notifications.length > 0) {
         await plugins.LocalNotifications.schedule({ notifications: notifications.slice(0, 60) });
       }

@@ -449,7 +449,9 @@ function renderPhoneAndSettings(data) {
   document.getElementById('setPrimaryTitle').value = settings.primary_group_title || 'Lịch Trường / Công Việc Chính';
   document.getElementById('setSecondaryTitle').value = settings.secondary_group_title || 'Dạy Thêm Toán Ở Trung Tâm';
   document.getElementById('setMorningTime').value = settings.morning_time || '06:00';
-  document.getElementById('setAdvanceMin').value = settings.advance_minutes || '30';
+  document.getElementById('setAdvanceMin').value = settings.advance_minutes || '60';
+  document.getElementById('setAdvanceEnabled').checked = settings.advance_enabled !== '0';
+  document.getElementById('setAdvanceMin').disabled = settings.advance_enabled === '0';
   document.getElementById('setPrevDayTime').value = settings.prev_day_time || '20:00';
   document.getElementById('setVoiceName').value = settings.voice_name || 'vi-VN-HoaiMyNeural';
   document.getElementById('setShowSchoolWeek').value = settings.show_school_week === '0' ? '0' : '1';
@@ -1171,7 +1173,10 @@ async function runForegroundReminderTick() {
   const dueList = window.LocalEngine.checkDueRemindersForeground();
   for (const r of dueList) {
     showToast(r.title, 7000);
-    await window.NativeBridge.fireImmediateNotification(r.title, r.body, r.speech, state.swRegistration);
+    // Trên App gốc, thông báo đã được lập lịch sẵn trên màn hình khóa -> không bắn thêm bản trùng
+    if (!window.NativeBridge.isNativeApp()) {
+      await window.NativeBridge.fireImmediateNotification(r.title, r.body, r.speech, state.swRegistration);
+    }
     if (state.bootstrap?.settings?.auto_speak !== '0' && r.speech) {
       speakText(r.speech);
     }
@@ -1231,8 +1236,28 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
 
   const params = new URLSearchParams(window.location.search);
-  if (params.get('autovoice') === '1' && state.bootstrap?.day?.morning_speech) {
-    setTimeout(() => speakText(state.bootstrap.day.morning_speech), 600);
+  if (params.get('autovoice') === '1') {
+    const txt = params.get('speech') || state.bootstrap?.day?.morning_speech;
+    if (txt) setTimeout(() => speakText(txt), 600);
+  }
+
+  // Trình duyệt chưa cho đọc to khi chưa chạm vào trang: báo người dùng chạm 1 lần để nghe
+  window.addEventListener('lnv-speech-blocked', () => {
+    showToast('🔊 Chạm vào màn hình để nghe lời nhắc', 8000);
+  });
+
+  // Mở app (hoặc quay lại app) là kiểm tra nhắc ngay, không phải chờ 20 giây
+  setTimeout(runForegroundReminderTick, 1500);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') runForegroundReminderTick();
+  });
+
+  // Tắt nhắc trước giờ thì khóa ô số phút cho rõ ràng
+  const advToggle = document.getElementById('setAdvanceEnabled');
+  if (advToggle) {
+    advToggle.addEventListener('change', () => {
+      document.getElementById('setAdvanceMin').disabled = !advToggle.checked;
+    });
   }
 
   // Chọn nhanh Nghề nghiệp
@@ -1402,7 +1427,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       });
       addModal.classList.remove('open');
       document.getElementById('entryTitle').value = '';
-      showToast('✅ Đã lưu lịch mới! Điện thoại sẽ tự nhắc trước 1 ngày & 30 phút.');
+      showToast('✅ Đã lưu lịch mới! Điện thoại sẽ tự nhắc trước 1 ngày & trước giờ.');
       loadDay(tDate, true);
     }
   };
@@ -1484,7 +1509,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       primary_group_title: document.getElementById('setPrimaryTitle').value.trim(),
       secondary_group_title: document.getElementById('setSecondaryTitle').value.trim(),
       morning_time: document.getElementById('setMorningTime').value,
-      advance_minutes: document.getElementById('setAdvanceMin').value,
+      advance_minutes: document.getElementById('setAdvanceMin').value || '60',
+      advance_enabled: document.getElementById('setAdvanceEnabled').checked ? '1' : '0',
       prev_day_time: document.getElementById('setPrevDayTime').value,
       voice_name: document.getElementById('setVoiceName').value,
       show_school_week: document.getElementById('setShowSchoolWeek').value,

@@ -208,7 +208,7 @@
 
       <div class="panel-card">
         <div class="section-title-row">
-          <h2 style="margin:0;">📌 Lịch Theo Ngày Cụ Thể (Nhắc trước 1 ngày & 30p)</h2>
+          <h2 style="margin:0;">📌 Lịch Theo Ngày Cụ Thể (Nhắc trước 1 ngày & trước 1 tiếng)</h2>
           <button id="btnAddFromFilesTab" class="btn-primary btn-gold btn-sm">+ Thêm mới</button>
         </div>
         <div id="upcomingTasksList" class="timeline-list"></div>
@@ -272,7 +272,7 @@
             </div>
             <div class="form-group">
               <label for="setAdvanceMin">⏰ Nhắc trước mỗi việc (phút)</label>
-              <input type="number" id="setAdvanceMin" class="form-control" min="5" max="120" value="30" />
+              <input type="number" id="setAdvanceMin" class="form-control" min="5" max="180" step="5" value="60" />
             </div>
           </div>
 
@@ -306,8 +306,12 @@
 
           <div class="check-row" style="margin-bottom:14px;">
             <label class="check-item">
+              <input type="checkbox" id="setAdvanceEnabled" checked />
+              <span>⏰ Bật nhắc trước mỗi việc (mặc định trước 1 tiếng)</span>
+            </label>
+            <label class="check-item">
               <input type="checkbox" id="setAutoSpeak" checked />
-              <span>Tự động đọc lời nhắc bằng Tiếng Việt khi đến giờ</span>
+              <span>🔊 Đọc to lời nhắc bằng giọng Tiếng Việt</span>
             </label>
           </div>
           <button type="submit" class="btn-primary btn-full">💾 Lưu cài đặt trên thiết bị</button>
@@ -469,7 +473,7 @@
             </label>
             <label class="check-item">
               <input type="checkbox" id="entryRemind30m" checked />
-              <span>⏰ Nhắc trước 30 phút & gộp đọc buổi sáng</span>
+              <span>⏰ Nhắc trước giờ (1 tiếng) & gộp đọc buổi sáng</span>
             </label>
           </div>
         </div>
@@ -624,7 +628,7 @@
         <div class="form-group" style="margin-top:10px;">
           <label for="scannedSaveMode">📌 Cách thêm vào Lịch của bạn</label>
           <select id="scannedSaveMode" class="form-control">
-            <option value="exact_dates">📅 Thêm đúng Ngày/Tháng vào lịch (Tuần đã chọn — Nhắc trước 1 ngày & 30p)</option>
+            <option value="exact_dates">📅 Thêm đúng Ngày/Tháng vào lịch (Tuần đã chọn — Nhắc trước 1 ngày & trước giờ)</option>
             <option value="exact_dates_2w">📅 Thêm đúng Ngày/Tháng cho 2 tuần liên tiếp</option>
             <option value="exact_dates_4w">📅 Thêm đúng Ngày/Tháng cho 4 tuần (1 tháng)</option>
             <option value="weekly_append">🔁 Gộp vào TKB cố định hằng tuần từ ngày áp dụng (Giữ lịch nơi khác)</option>
