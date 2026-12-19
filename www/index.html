@@ -18,6 +18,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Lora:ital,wght@0,600;1,500;1,600&family=Playfair+Display:wght@700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
 
   <link rel="stylesheet" href="./css/styles.css?v=beta4" />
+  <link rel="stylesheet" href="./css/schedule-import.css?v=beta4" />
 </head>
 <body>
   <!-- LỚP KÍNH MỜ BẢO VỆ THANH TRẠNG THÁI IPHONE KHI CUỘN TRANG -->
@@ -143,6 +144,26 @@
 
     <!-- ==================== VIEW 3: QUÉT ĐA ẢNH TKB & FILE CẬP NHẬT OFFLINE ==================== -->
     <section id="view-files" class="app-view" style="display:none;">
+      <div class="panel-card tkb-import-panel">
+        <h2>📥 Nhập Thời Khoá Biểu (mọi định dạng)</h2>
+        <p class="panel-desc">
+          Chọn tệp <strong>Excel (.xlsx, .xls), CSV, Word (.docx), PDF</strong> hoặc <strong>ảnh chụp</strong> TKB — hoặc dán nội dung tin nhắn. Ứng dụng tự nhận Thứ / Tiết / Giờ / Môn, cho bạn <strong>xem và sửa trước khi lưu</strong>. Không cần mạng.
+        </p>
+        <input type="file" id="tkbFileInput" class="sr-only-file" />
+        <label for="tkbFileInput" class="file-drop-btn">
+          <span class="fdb-icon">🗂️</span>
+          <span class="fdb-texts">
+            <strong id="tkbFileLabel">Chạm để chọn tệp thời khoá biểu</strong>
+            <small>.xlsx .xls .csv .docx .pdf .jpg .png .txt</small>
+          </span>
+        </label>
+        <details class="tkb-paste-box">
+          <summary>✍️ Hoặc dán văn bản (Zalo, tin nhắn, copy từ Excel)</summary>
+          <textarea id="tkbPasteText" class="form-control" rows="5" placeholder="VD:&#10;Thứ 2: 17h45-19h15 lớp 11G1; 19h30-21h lớp 12YD&#10;T3: Tiết 1-2 (chiều) 11A14 Tin học"></textarea>
+          <button type="button" id="btnTkbParseText" class="btn-primary btn-full">🔍 Đọc văn bản đã dán</button>
+        </details>
+      </div>
+
       <div class="panel-card panel-card-gold">
         <h2>📸 Quét Ảnh TKB Nhiều Nơi & Gắn Đúng Ngày Tháng</h2>
         <p class="panel-desc">
@@ -162,7 +183,7 @@
         <form id="importScheduleForm" class="import-drop-form">
           <div class="form-group">
             <label>1. Chọn tệp Backup (.json) hoặc tệp Excel (.xlsx)</label>
-            <input type="file" id="importFileInput" accept=".xlsx,.json" class="sr-only-file" required />
+            <input type="file" id="importFileInput" accept=".json,.xlsx,.xls,.csv,.docx,.pdf" class="sr-only-file" required />
             <label for="importFileInput" class="file-drop-btn">
               <span class="fdb-icon">📂</span>
               <span class="fdb-texts">
@@ -375,7 +396,7 @@
         </div>
         <div class="form-group ob-backup-box">
           <label style="margin-bottom:6px;">♻️ Đã có tệp Backup (.json) hoặc Excel (.xlsx)? (Tùy chọn)</label>
-          <input type="file" id="obScheduleFile" accept=".xlsx,.json" class="sr-only-file" />
+          <input type="file" id="obScheduleFile" accept=".json,.xlsx,.xlsm,.xls,.ods,.csv,.tsv,.txt,.docx,.pdf,image/*" class="sr-only-file" />
           <label for="obScheduleFile" class="file-drop-btn file-drop-compact">
             <span class="fdb-icon">📂</span>
             <span class="fdb-texts">
@@ -647,6 +668,78 @@
     </div>
   </div>
 
+  <!-- MODAL 5: XEM TRƯỚC & SỬA THỜI KHOÁ BIỂU TRƯỚC KHI LƯU -->
+  <div id="tkbImportModal" class="modal-backdrop">
+    <div class="modal-card modal-card-wide tkb-import-card">
+      <div class="modal-header-bar">
+        <h2>📥 Xem trước thời khoá biểu</h2>
+        <button type="button" id="btnCloseTkbImport" class="mini-btn" aria-label="Đóng">✕</button>
+      </div>
+      <p id="tkbSrcInfo" class="tkb-src-info"></p>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label for="tkbEffectiveDate">📅 Áp dụng từ ngày</label>
+          <input type="date" id="tkbEffectiveDate" class="form-control" />
+        </div>
+        <div class="form-group">
+          <label for="tkbPeriodPreset">⏰ Giờ Tiết 1 (nếu bảng ghi Tiết)</label>
+          <select id="tkbPeriodPreset" class="form-control">
+            <option value="standard_700">Sáng 07:00 • Chiều 13:00</option>
+            <option value="standard_715">Sáng 07:15 • Chiều 13:30</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group" id="tkbTeacherWrap" style="display:none;">
+        <label for="tkbTeacher">👤 Giáo viên (tệp chung nhiều người)</label>
+        <select id="tkbTeacher" class="form-control"></select>
+      </div>
+
+      <div id="tkbProgress" class="scan-progress-wrap" style="display:none;">
+        <div id="tkbProgressText" class="scan-progress-label">Đang đọc...</div>
+        <div class="scan-progress-track"><div id="tkbProgressFill" class="scan-progress-fill"></div></div>
+      </div>
+
+      <div id="tkbResultArea" style="display:none;">
+        <div id="tkbWarnings" class="tkb-warnings"></div>
+        <div class="review-header-bar">
+          <h3>✅ Đọc được <span id="tkbCount">0</span> mục</h3>
+          <button type="button" id="btnTkbAddRow" class="btn-outline btn-xs">+ Thêm dòng</button>
+        </div>
+        <div id="tkbRows" class="tkb-rows"></div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="tkbGroupType">🏷️ Thuộc nhóm</label>
+            <select id="tkbGroupType" class="form-control">
+              <option value="primary">🏫 Trường / Việc chính</option>
+              <option value="secondary">📐 Trung tâm / Dạy thêm</option>
+              <option value="personal">🌟 Cơ sở khác / Lịch riêng</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="tkbPlaceLabel">📍 Tên trường / nơi làm</label>
+            <input type="text" id="tkbPlaceLabel" class="form-control" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="tkbSaveMode">📌 Cách lưu</label>
+          <select id="tkbSaveMode" class="form-control">
+            <option value="weekly_replace_place">🔄 Lặp hằng tuần — thay TKB cũ của nơi này</option>
+            <option value="weekly_append">➕ Lặp hằng tuần — gộp thêm, giữ lịch cũ</option>
+            <option value="weekly_replace_all">🗑️ Lặp hằng tuần — thay toàn bộ TKB cũ</option>
+            <option value="exact_dates">📅 Chỉ tuần đã chọn (đúng ngày)</option>
+            <option value="exact_dates_4w">📅 4 tuần liên tiếp (đúng ngày)</option>
+          </select>
+        </div>
+        <div class="modal-footer-btns">
+          <button type="button" id="btnTkbCancel" class="btn-outline">Huỷ</button>
+          <button type="button" id="btnTkbSave" class="btn-primary btn-gold">💾 Lưu vào lịch</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- CÁC MODULE ĐỘC LẬP 100% OFFLINE (KHÔNG CẦN SERVER KHI ĐÓNG GÓI APK / AAB / IPA) -->
   <script src="./vendor/xlsx.full.min.js"></script>
   <script src="./vendor/tesseract.min.js"></script>
@@ -654,6 +747,8 @@
   <script src="./js/native-bridge.js?v=beta4"></script>
   <script src="./js/local-engine.js?v=beta4"></script>
   <script src="./js/image-schedule-scanner.js?v=beta4"></script>
+  <script src="./js/schedule-parser.js?v=beta4"></script>
+  <script src="./js/schedule-import.js?v=beta4"></script>
   <script src="./js/app.js?v=beta4"></script>
 </body>
 </html>

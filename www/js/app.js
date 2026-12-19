@@ -1276,6 +1276,15 @@ document.addEventListener('DOMContentLoaded', async () => {
     window.LocalEngine.saveOnboarding({ display_name, occupation, age });
 
     const fileInput = document.getElementById('obScheduleFile');
+    const obFile = fileInput.files && fileInput.files[0];
+    if (obFile && !/\.json$/i.test(obFile.name) && window.ScheduleImport) {
+      // TKB (Excel, Word, PDF, ảnh...) => mở màn hình xem trước để kiểm tra trước khi lưu
+      fileInput.value = '';
+      document.getElementById('onboardingModal').classList.remove('open');
+      loadDay(state.selectedDate, true);
+      window.ScheduleImport.openWithFile(obFile);
+      return;
+    }
     if (fileInput.files && fileInput.files.length > 0) {
       try {
         const res = await window.LocalEngine.importScheduleFileOffline(fileInput.files[0], 'replace');
@@ -1437,6 +1446,16 @@ document.addEventListener('DOMContentLoaded', async () => {
     e.preventDefault();
     const fInput = document.getElementById('importFileInput');
     if (!fInput.files || !fInput.files.length) return;
+    const chosen = fInput.files[0];
+    if (!/\.json$/i.test(chosen.name) && window.ScheduleImport) {
+      // Tệp lịch (không phải bản sao lưu .json) => xem trước & sửa trước khi lưu
+      const modeSel = document.getElementById('importModeSelect').value;
+      document.getElementById('tkbSaveMode').value = modeSel === 'append' ? 'weekly_append' : 'weekly_replace_all';
+      fInput.value = '';
+      document.getElementById('importFileNameLabel').textContent = 'Chạm để chọn tệp .json hoặc .xlsx';
+      window.ScheduleImport.openWithFile(chosen);
+      return;
+    }
     try {
       const mode = document.getElementById('importModeSelect').value;
       const res = await window.LocalEngine.importScheduleFileOffline(fInput.files[0], mode);

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'lich-nhac-viec-beta-v4';
+const CACHE_NAME = 'lich-nhac-viec-beta-v5';
 const OFFLINE_ASSETS = [
   './',
   './index.html',
@@ -11,6 +11,13 @@ const OFFLINE_ASSETS = [
   './js/native-bridge.js?v=beta4',
   './js/local-engine.js?v=beta4',
   './js/image-schedule-scanner.js?v=beta4',
+  './js/schedule-parser.js?v=beta4',
+  './js/schedule-import.js?v=beta4',
+  './css/schedule-import.css?v=beta4',
+  './vendor/pdfjs/pdf.min.js',
+  './vendor/pdfjs/pdf.worker.min.js',
+  './vendor/tesseract/worker.min.js',
+  './vendor/tesseract/lang/vie.traineddata.gz',
   './js/app.js?v=beta4',
   './assets/icon-192.png',
   './assets/icon-512.png',

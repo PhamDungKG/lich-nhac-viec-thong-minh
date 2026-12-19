@@ -541,43 +541,6 @@
   }
 
   // ==================== ĐỌC & XUẤT FILE EXCEL (.XLSX) OFFLINE BẰNG SHEETJS ====================
-  function parseWeekdayCell(val) {
-    const s = String(val ?? '').trim().toLowerCase();
-    if (['2', 't2', 'thứ 2', 'thu 2', 'thứ hai', 'thu hai'].includes(s)) return 0;
-    if (['3', 't3', 'thứ 3', 'thu 3', 'thứ ba', 'thu ba'].includes(s)) return 1;
-    if (['4', 't4', 'thứ 4', 'thu 4', 'thứ tư', 'thu tu'].includes(s)) return 2;
-    if (['5', 't5', 'thứ 5', 'thu 5', 'thứ năm', 'thu nam'].includes(s)) return 3;
-    if (['6', 't6', 'thứ 6', 'thu 6', 'thứ sáu', 'thu sau'].includes(s)) return 4;
-    if (['7', 't7', 'thứ 7', 'thu 7', 'thứ bảy', 'thu bay'].includes(s)) return 5;
-    if (['cn', '8', 'chủ nhật', 'chu nhat'].includes(s)) return 6;
-    return 0;
-  }
-
-  function parseGroupType(val) {
-    const s = String(val ?? '').trim().toLowerCase();
-    if (/trung tâm|trung tam|dạy thêm|day them|secondary|phụ|phu|tối|toi|toán|toan/.test(s)) return 'secondary';
-    if (/cá nhân|ca nhan|personal|riêng|rieng/.test(s)) return 'personal';
-    return 'primary';
-  }
-
-  function parseTimeCell(val, fallback = '07:30') {
-    if (val === null || val === undefined || String(val).trim() === '') return fallback;
-    if (typeof val === 'number' && val < 1 && val >= 0) {
-      const totalMins = Math.round(val * 24 * 60);
-      const h = Math.floor(totalMins / 60);
-      const m = totalMins % 60;
-      return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
-    }
-    const s = String(val).trim().replace(/[hH]/g, ':');
-    if (s.includes(':')) {
-      const [p1, p2] = s.split(':');
-      const h = parseInt(p1, 10);
-      const m = parseInt((p2 || '0').slice(0, 2), 10) || 0;
-      if (!isNaN(h)) return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
-    }
-    return fallback;
-  }
-
   async function importScheduleFileOffline(file, mode = 'replace') {
     const name = (file.name || '').toLowerCase();
     if (name.endsWith('.json')) {
@@ -598,66 +561,22 @@
       };
     }
 
-    if (!global.XLSX) throw new Error('Thư viện đọc Excel đang khởi tạo, vui lòng thử lại.');
-    const buf = await file.arrayBuffer();
-    const wb = global.XLSX.read(buf, { type: 'array' });
+    // Các định dạng khác (Excel, CSV, Word, PDF, văn bản...) => bộ đọc ScheduleParser.
+    // Giao diện chính dùng màn hình xem trước (schedule-import.js); hàm này giữ lại để tương thích.
+    const parsed = await parseScheduleFileOffline(file);
+    const items = parsed.items;
+    const dated = items.filter((x) => x.hasExplicitDate && x.task_date);
+    const weekly = items.filter((x) => !(x.hasExplicitDate && x.task_date));
+    const saveMode = mode === 'append' ? 'weekly_append' : 'weekly_replace_all';
+    const r1 = weekly.length ? applyScannedScheduleSmart(weekly, { saveMode, effectiveFrom: parsed.meta.effectiveFrom || '' }) : { added: 0 };
+    const r2 = dated.length ? applyScannedScheduleSmart(dated, { saveMode: 'exact_dates' }) : { added: 0 };
+    return { weekly_imported: r1.added, tasks_imported: r2.added };
+  }
 
-    const weeklyOut = [];
-    const tasksOut = [];
-
-    const sheet1Name = wb.SheetNames.includes('Lich_Co_Dinh_Tuan') ? 'Lich_Co_Dinh_Tuan' : wb.SheetNames[0];
-    const rows1 = global.XLSX.utils.sheet_to_json(wb.Sheets[sheet1Name], { header: 1, defval: '' });
-
-    for (let i = 1; i < rows1.length; i++) {
-      const r = rows1[i];
-      if (!r || r.length === 0) continue;
-      const c0 = String(r[0] || '').trim().toLowerCase();
-      if (!c0 || c0 === 'thứ' || c0 === 'thu' || c0.includes('bảng 1')) continue;
-      const title = String(r[6] || '').trim();
-      if (!title) continue;
-
-      const gtype = parseGroupType(r[1]);
-      const defLabel = gtype === 'secondary' ? 'Dạy thêm / Trung tâm' : 'Trường / Công việc chính';
-      weeklyOut.push({
-        weekday: parseWeekdayCell(r[0]),
-        group_type: gtype,
-        group_label: String(r[2] || '').trim() || defLabel,
-        period_label: String(r[3] || '').trim(),
-        start_time: parseTimeCell(r[4], '07:00'),
-        end_time: parseTimeCell(r[5], ''),
-        title,
-        location: String(r[7] || '').trim(),
-        subtitle: String(r[8] || '').trim(),
-        ppct_grade: parseInt(r[9], 10) || 0,
-        ppct_order: parseInt(r[10], 10) || 0,
-      });
-    }
-
-    if (wb.SheetNames.includes('Cong_Viec_Theo_Ngay')) {
-      const rows2 = global.XLSX.utils.sheet_to_json(wb.Sheets['Cong_Viec_Theo_Ngay'], { header: 1, defval: '' });
-      for (let i = 1; i < rows2.length; i++) {
-        const r = rows2[i];
-        if (!r || r.length === 0) continue;
-        const c0 = String(r[0] || '').trim().toLowerCase();
-        if (!c0 || c0.includes('ngày') || c0.includes('bảng 2')) continue;
-        const title = String(r[4] || '').trim();
-        if (!title) continue;
-        tasksOut.push({
-          task_date: String(r[0]).trim().slice(0, 10),
-          start_time: parseTimeCell(r[1], '08:00'),
-          end_time: parseTimeCell(r[2], ''),
-          category: parseGroupType(r[3]),
-          title,
-          location: String(r[5] || '').trim(),
-          notes: String(r[6] || '').trim(),
-          remind_1day: !/không|khong|0|no|false/i.test(String(r[7] || 'Có')),
-          remind_30m: !/không|khong|0|no|false/i.test(String(r[8] || 'Có')),
-        });
-      }
-    }
-
-    applyImportedRecords(weeklyOut, tasksOut, mode);
-    return { weekly_imported: weeklyOut.length, tasks_imported: tasksOut.length };
+  /** Đọc tệp TKB bất kỳ định dạng thành danh sách mục (chưa lưu) — xem ScheduleParser.parseFile */
+  async function parseScheduleFileOffline(file, opts = {}, deps = {}) {
+    if (!global.ScheduleParser) throw new Error('Bộ đọc thời khoá biểu chưa sẵn sàng, vui lòng thử lại.');
+    return global.ScheduleParser.parseFile(file, opts, { XLSX: global.XLSX, ...deps });
   }
 
   function applyImportedRecords(weeklyList, tasksList, mode, targetGroupType = null) {
@@ -747,6 +666,8 @@
           title: String(it.title || '').trim(),
           location: String(it.location || '').trim(),
           subtitle: String(it.subtitle || '').trim(),
+          ppct_grade: Number(it.ppct_grade) || 0,
+          ppct_order: Number(it.ppct_order) || 0,
         };
       })
       .filter((x) => x.title.length > 0);
@@ -845,8 +766,8 @@
         subtitle: it.subtitle,
         effective_from: effectiveFrom || '',
         effective_to: effectiveTo || '',
-        ppct_grade: 0,
-        ppct_order: 0,
+        ppct_grade: it.ppct_grade || 0,
+        ppct_order: it.ppct_order || 0,
         remind_30m: true,
       });
       addedWeekly++;
@@ -1094,6 +1015,7 @@
     toggleCustomTask,
     deleteCustomTask,
     importScheduleFileOffline,
+    parseScheduleFileOffline,
     applyScannedWeeklyItems,
     applyScannedScheduleSmart,
     exportCurrentScheduleXlsx,
