@@ -120,20 +120,11 @@
     return Math.max(1, Math.min(35, w));
   }
 
+  // Lời chào ngắn gọn: "Xin chào bạn [tên]!" (gọi bằng tên riêng, chữ cuối của họ tên) hoặc "Xin chào bạn!"
   function buildShortGreeting(settings) {
-    const name = (settings.display_name || '').trim();
-    const occ = (settings.occupation || '').trim().toLowerCase();
-    const hr = new Date().getHours();
-    const period = hr < 11 ? 'buổi sáng' : (hr < 18 ? 'buổi chiều' : 'buổi tối');
-    if (!name) return `Chào ${period}! Hãy thiết lập lịch nhắc của bạn.`;
-
-    let prefix = '';
-    if (occ.includes('giáo viên') || occ.includes('giảng viên')) {
-      const padded = ` ${name.toLowerCase()} `;
-      if (padded.includes(' thị ')) prefix = 'Cô ';
-      else if (padded.includes(' văn ')) prefix = 'Thầy ';
-    }
-    return `Chào ${period}, ${prefix}${name}!`;
+    const parts = String(settings.display_name || '').trim().split(/\s+/).filter(Boolean);
+    const given = parts.length ? parts[parts.length - 1] : '';
+    return given ? `Xin chào bạn ${given}!` : 'Xin chào bạn!';
   }
 
   function hhmmToMins(hhmm) {

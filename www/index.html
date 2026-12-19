@@ -12,11 +12,8 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" href="./assets/icon-192.png" />
 
-  <!-- Hệ thống Font chữ nghệ thuật chuẩn Tiếng Việt: Plus Jakarta Sans + Be Vietnam Pro + Playfair Display + Lora -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Lora:ital,wght@0,600;1,500;1,600&family=Playfair+Display:wght@700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
-
+  <!-- Font Be Vietnam Pro đóng gói sẵn trong app: hiển thị đẹp, chuẩn dấu Tiếng Việt kể cả khi không có mạng -->
+  <link rel="stylesheet" href="./fonts/be-vietnam-pro.css" />
   <link rel="stylesheet" href="./css/styles.css?v=beta4" />
 </head>
 <body>
@@ -32,69 +29,83 @@
   <div id="toastBox" class="toast-box"></div>
 
   <div class="app-shell">
-    <!-- HEADER LỜI CHÀO NGẮN GỌN & HỒ SƠ CÁ NHÂN -->
+    <!-- ĐẦU TRANG: HÀNG 1 LỜI CHÀO • HÀNG 2 CÁC NÚT NHANH -->
     <header class="top-header">
       <div class="user-greet-wrap">
         <div id="userAvatar" class="user-avatar" title="Chỉnh sửa hồ sơ">LN</div>
         <div class="user-greet-text">
-          <h1 id="shortGreetingTitle">Chào ngày mới!</h1>
-          <p id="userProfileSub">Hoạt động độc lập 100% Offline</p>
+          <h1 id="shortGreetingTitle">Xin chào bạn!</h1>
+          <p id="userProfileSub">Dữ liệu lưu riêng trên máy</p>
         </div>
       </div>
       <div class="header-actions">
         <span id="platformModeBadge" class="beta-pill">OFFLINE</span>
-        <button id="btnTodayQuick" class="icon-btn" title="Về hôm nay">📅</button>
-        <button id="btnEditProfileQuick" class="icon-btn" title="Đổi thông tin cá nhân">👤</button>
-        <button id="btnThemeToggle" class="icon-btn" title="Đổi giao diện Sáng/Tối">🌙</button>
+        <div class="header-btn-group">
+          <button id="btnTodayQuick" class="icon-btn" title="Về hôm nay"><span aria-hidden="true">📅</span><span class="icon-btn-label">Hôm nay</span></button>
+          <button id="btnEditProfileQuick" class="icon-btn" title="Đổi thông tin cá nhân"><span aria-hidden="true">👤</span><span class="icon-btn-label">Hồ sơ</span></button>
+          <button id="btnThemeToggle" class="icon-btn" title="Đổi giao diện Sáng/Tối">🌙</button>
+        </div>
       </div>
     </header>
 
     <!-- ==================== VIEW 1: LỊCH NGÀY & LỜI NHẮC ==================== -->
     <main id="view-today" class="app-view">
-      <!-- TỜ LỊCH BLOC 3D: LỊCH NẰM NGANG VỚI PHẦN SẮP TỚI + KHUNG TRANH MAY MẮN ÁNH KIM -->
-      <section id="compactBlocBar" class="compact-bloc-bar">
-        <div class="bloc-horizontal-top">
-          <div class="cbloc-date-box">
-            <button id="btnPrevDay" class="cbloc-nav" aria-label="Ngày trước">❮</button>
-            <div class="cbloc-num-stack">
-              <div id="solarWeekday" class="cbloc-wday">Thứ Năm</div>
-              <div id="solarDayNum" class="cbloc-day">17</div>
-              <div id="lunarShortSub" class="cbloc-sub">Tháng 12 • 09/11 ÂL</div>
-              <div id="lunarCanChiYear" class="cbloc-canchi">Năm Bính Ngọ</div>
-            </div>
-            <button id="btnNextDay" class="cbloc-nav" aria-label="Ngày sau">❯</button>
+      <!-- THẺ 1: LỊCH NGÀY -->
+      <section id="compactBlocBar" class="glass-card day-card reveal-card">
+        <div class="day-card-top">
+          <button id="btnPrevDay" class="cbloc-nav" aria-label="Ngày trước">❮</button>
+          <div class="cbloc-num-stack">
+            <div id="solarWeekday" class="cbloc-wday">Thứ Năm</div>
+            <div id="solarDayNum" class="cbloc-day">17</div>
           </div>
-
-          <div class="cbloc-upcoming-col">
-            <div class="upcoming-action-row">
-              <span class="countdown-chip">
-                <span class="pulse-dot"></span>
-                <span id="liveCountdownText">Đang tải lịch sắp tới...</span>
-              </span>
-              <button id="btnSpeakDay" class="btn-speak-compact">
-                <span id="speakBtnIcon">🔊</span>
-                <span id="speakBtnLabel">Đọc lời nhắc</span>
-                <span class="voice-wave"><i></i><i></i><i></i><i></i></span>
-              </button>
-            </div>
-
-            <div class="quote-inline-box">
-              <span id="dailyQuoteText" class="short-quote-line">“Chuẩn bị chu đáo là một nửa của thành công.”</span>
-              <span id="dailyQuoteAuthor" class="short-quote-author">— Ngạn ngữ</span>
-            </div>
-
+          <div class="day-card-meta">
+            <div id="lunarShortSub" class="cbloc-sub">Tháng 12 • 09/11 ÂL</div>
+            <div id="lunarCanChiYear" class="cbloc-canchi">Năm Bính Ngọ</div>
             <div id="hoangDaoInline" class="hoang-dao-inline">✨ Ngày ... • Hoàng đạo: ...</div>
           </div>
+          <button id="btnNextDay" class="cbloc-nav" aria-label="Ngày sau">❯</button>
         </div>
+        <!-- DẢI 7 NGÀY TRONG TUẦN -->
+        <div id="weekStrip" class="week-strip"></div>
+      </section>
 
-        <!-- TRANH MAY MẮN ÁNH KIM LƯỚT MƯỢT & ĐẦY ĐỦ NỘI DUNG -->
-        <div class="lucky-showcase-bar">
-          <div id="luckyThumbBox" class="lucky-img-frame" title="Chạm để phóng to tranh may mắn">
-            <img id="luckyImage" src="./assets/lucky/lucky_lotus.jpg" alt="Hình ảnh may mắn hôm nay" />
-            <span class="lucky-zoom-hint">🔍 Phóng to</span>
+      <!-- THẺ 2: VIỆC SẮP TỚI -->
+      <section class="glass-card upcoming-card reveal-card">
+        <div class="card-kicker">⏳ Việc sắp tới</div>
+        <div class="upcoming-action-row">
+          <span class="countdown-chip">
+            <span class="pulse-dot"></span>
+            <span id="liveCountdownText">Đang tải lịch sắp tới...</span>
+          </span>
+          <button id="btnSpeakDay" class="btn-speak-compact">
+            <span id="speakBtnIcon">🔊</span>
+            <span id="speakBtnLabel">Đọc lời nhắc</span>
+            <span class="voice-wave"><i></i><i></i><i></i><i></i></span>
+          </button>
+        </div>
+      </section>
+
+      <!-- THẺ 3: LỜI NHẮC HÔM NAY -->
+      <section class="glass-card today-card reveal-card">
+        <div class="reminders-heading-bar">
+          <h2 id="dayRemindersTitle">📋 Lời nhắc hôm nay</h2>
+          <div class="heading-quick-btns">
+            <button id="btnQuickPhotoScanTop" class="btn-primary btn-gold btn-sm">📸 Quét TKB</button>
+            <button id="btnQuickUploadTop" class="btn-outline btn-sm">📂 File</button>
           </div>
-          <div class="lucky-details-col">
-            <div class="lucky-kicker">🍀 Hình ảnh may mắn của ngày</div>
+        </div>
+        <div id="groupedScheduleContainer"></div>
+      </section>
+
+      <!-- THẺ 4: CHÂM NGÔN TRÊN ẢNH ĐẸP (CHẠM ĐỂ PHÓNG TO) -->
+      <section id="luckyThumbBox" class="quote-card reveal-card" title="Chạm để phóng to ảnh">
+        <img id="luckyImage" class="quote-card-bg" src="./assets/lucky/lucky_lotus.jpg" alt="" />
+        <div class="quote-card-shade" aria-hidden="true"></div>
+        <div class="quote-card-body">
+          <div class="quote-card-kicker">✦ Châm ngôn hôm nay</div>
+          <blockquote id="dailyQuoteText" class="quote-card-text">“Chuẩn bị chu đáo là một nửa của thành công.”</blockquote>
+          <div id="dailyQuoteAuthor" class="quote-card-author">— Ngạn ngữ</div>
+          <div class="quote-card-lucky">
             <div id="luckyTitle" class="lucky-full-title">Sen Vàng Bình Minh — Tâm An Vạn Sự Hưng</div>
             <p id="luckyMeaning" class="lucky-full-meaning">Hoa sen vàng đón nắng sớm mang năng lượng thanh tịnh, sáng suốt và mọi việc trong ngày hanh thông.</p>
             <div class="lucky-meta-pills">
@@ -103,21 +114,8 @@
             </div>
           </div>
         </div>
+        <span class="lucky-zoom-hint">🔍 Phóng to</span>
       </section>
-
-      <!-- DẢI 7 NGÀY TRONG TUẦN -->
-      <div id="weekStrip" class="week-strip"></div>
-
-      <!-- NỘI DUNG LỜI NHẮC TRONG NGÀY (TÁCH KHOẢNG CÁCH RÕ RÀNG GIỮA CÁC KHỐI / NƠI DẠY) -->
-      <div class="reminders-heading-bar">
-        <h2 id="dayRemindersTitle">📋 Lời nhắc hôm nay</h2>
-        <div class="heading-quick-btns">
-          <button id="btnQuickPhotoScanTop" class="btn-primary btn-gold btn-sm">📸 Quét TKB</button>
-          <button id="btnQuickUploadTop" class="btn-outline btn-sm">📂 File</button>
-        </div>
-      </div>
-
-      <div id="groupedScheduleContainer"></div>
     </main>
 
     <!-- ==================== VIEW 2: LỊCH THÁNG ==================== -->
