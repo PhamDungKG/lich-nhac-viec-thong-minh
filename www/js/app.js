@@ -173,7 +173,7 @@ function renderHeaderAndBloc(data) {
   document.getElementById('shortGreetingTitle').textContent = day.short_greeting;
 
   const isNative = window.NativeBridge.isNativeApp();
-  document.getElementById('platformModeBadge').textContent = isNative ? 'APP GỐC' : 'BETA OFFLINE';
+  document.getElementById('platformModeBadge').textContent = isNative ? 'APP GỐC' : (navigator.onLine ? 'TRỰC TUYẾN' : 'NGOẠI TUYẾN');
 
   const metaParts = [];
   if (occ) metaParts.push(occ);
