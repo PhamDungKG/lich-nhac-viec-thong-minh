@@ -929,12 +929,21 @@
     await global.NativeBridge.exportFile(`File_Cap_Nhat_Lich_${cleanName}${exportNameSuffix(keys)}.xlsx`, blob);
   }
 
-  async function exportCalendarIcs(daysAhead = 35) {
-    const esc = (s) => String(s || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
+  /**
+   * Tạo nội dung .ics để nạp vào app Lịch của điện thoại. App Lịch tự báo theo VALARM
+   * kể cả khi app này đã tắt (cách duy nhất chạy offline trên iPhone khi dùng bản web).
+   * - Lịch tuần: sự kiện lặp hằng tuần (RRULE), không hết hạn sau vài tuần.
+   * - Việc theo ngày: sự kiện riêng từ hôm nay trở đi.
+   * - Tóm tắt buổi sáng: daysAhead ngày tới.
+   */
+  function buildCalendarIcs(daysAhead = 35) {
+    const esc = (s) => String(s || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+    const pad = (n) => String(n).padStart(2, '0');
     const disp = store.settings.display_name || 'Cá Nhân';
     const [mH, mM] = (store.settings.morning_time || '06:00').split(':').map(Number);
     const advMin = getAdvanceMinutes();
     const advOn = store.settings.advance_enabled !== '0';
+    const TZ = 'Asia/Ho_Chi_Minh';
 
     const lines = [
       'BEGIN:VCALENDAR',
@@ -943,30 +952,113 @@
       'CALSCALE:GREGORIAN',
       'METHOD:PUBLISH',
       `X-WR-CALNAME:${esc('Lịch Nhắc Việc - ' + disp)}`,
-      'X-WR-TIMEZONE:Asia/Ho_Chi_Minh',
+      `X-WR-TIMEZONE:${TZ}`,
+      'BEGIN:VTIMEZONE',
+      `TZID:${TZ}`,
+      'BEGIN:STANDARD',
+      'DTSTART:19700101T000000',
+      'TZOFFSETFROM:+0700',
+      'TZOFFSETTO:+0700',
+      'TZNAME:ICT',
+      'END:STANDARD',
+      'END:VTIMEZONE',
     ];
 
     const today = new Date();
+    const todayIso = formatISODate(today);
     const stamp = new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+    const detailOf = (txt) => String(txt || '').split(/\s*\|\s*|\n+/).map((x) => x.trim()).filter(Boolean).join('\n');
+    const endOf = (start, end) => {
+      const [sh, sm] = start.split(':').map(Number);
+      if (end && end.includes(':')) {
+        const [eh, em] = end.split(':').map(Number);
+        if (eh * 60 + em > sh * 60 + sm) return `${pad(eh)}${pad(em)}00`;
+      }
+      const t = sh * 60 + sm + 45;
+      return `${pad(Math.min(23, Math.floor(t / 60)))}${pad(t >= 24 * 60 ? 59 : t % 60)}00`;
+    };
+    const iconOf = (g) => (g === 'secondary' ? '📐' : (g === 'primary' ? '🏫' : '📌'));
+    const pushAlarms = (sum, withAdvance, with1Day, start, title) => {
+      if (advOn && withAdvance) {
+        lines.push('BEGIN:VALARM', `TRIGGER:-PT${advMin}M`, 'ACTION:DISPLAY',
+          `DESCRIPTION:${esc(`Còn ${formatLeadTime(advMin)}: ${sum}`)}`, 'END:VALARM');
+      }
+      if (with1Day) {
+        lines.push('BEGIN:VALARM', 'TRIGGER:-P1D', 'ACTION:DISPLAY',
+          `DESCRIPTION:${esc(`Nhắc trước 1 ngày: Ngày mai ${start} - ${title}`)}`, 'END:VALARM');
+      }
+    };
 
+    // 1. Lịch cố định hằng tuần -> sự kiện lặp
+    for (const w of store.weekly) {
+      if (!w.start_time || !w.start_time.includes(':')) continue;
+      if (w.effective_to && w.effective_to < todayIso) continue;
+      const fromIso = w.effective_from && w.effective_from > todayIso ? w.effective_from : todayIso;
+      const first = parseISODate(fromIso);
+      const delta = (Number(w.weekday) - jsDateToWeekdayMonday0(first) + 7) % 7;
+      first.setDate(first.getDate() + delta);
+      const firstIso = formatISODate(first);
+      if (w.effective_to && firstIso > w.effective_to) continue;
+      const ymd = firstIso.replace(/-/g, '');
+      const [sh, sm] = w.start_time.split(':').map(Number);
+      const gtype = w.group_type || 'primary';
+      const label = w.group_label || (gtype === 'secondary' ? store.settings.secondary_group_title : store.settings.primary_group_title);
+      const sum = `${iconOf(gtype)} ${w.title}`;
+      let rrule = 'RRULE:FREQ=WEEKLY';
+      if (w.effective_to) rrule += `;UNTIL=${w.effective_to.replace(/-/g, '')}T165959Z`;
+      lines.push(
+        'BEGIN:VEVENT',
+        `UID:weekly-${w.id}@lnv.beta`,
+        `DTSTAMP:${stamp}`,
+        `DTSTART;TZID=${TZ}:${ymd}T${pad(sh)}${pad(sm)}00`,
+        `DTEND;TZID=${TZ}:${ymd}T${endOf(w.start_time, w.end_time)}`,
+        rrule,
+        `SUMMARY:${esc(sum)}`,
+        `LOCATION:${esc(w.location)}`,
+        `DESCRIPTION:${esc([label, w.period_label, detailOf(w.subtitle)].filter(Boolean).join('\n'))}`
+      );
+      pushAlarms(sum, w.remind_30m !== false, false, w.start_time, w.title);
+      lines.push('END:VEVENT');
+    }
+
+    // 2. Việc / TKB gắn theo ngày cụ thể (từ hôm nay trở đi)
+    for (const t of store.tasks) {
+      if (!t.task_date || t.task_date < todayIso || t.completed) continue;
+      if (!t.start_time || !t.start_time.includes(':')) continue;
+      const ymd = t.task_date.replace(/-/g, '');
+      const [sh, sm] = t.start_time.split(':').map(Number);
+      let cat = t.category || 'primary';
+      if (cat === 'school') cat = 'primary';
+      if (cat === 'center') cat = 'secondary';
+      const sum = `${iconOf(cat)} ${t.title}`;
+      lines.push(
+        'BEGIN:VEVENT',
+        `UID:task-${t.id}@lnv.beta`,
+        `DTSTAMP:${stamp}`,
+        `DTSTART;TZID=${TZ}:${ymd}T${pad(sh)}${pad(sm)}00`,
+        `DTEND;TZID=${TZ}:${ymd}T${endOf(t.start_time, t.end_time)}`,
+        `SUMMARY:${esc(sum)}`,
+        `LOCATION:${esc(t.location)}`,
+        `DESCRIPTION:${esc([t.group_label, t.period_label, detailOf(t.notes)].filter(Boolean).join('\n'))}`
+      );
+      pushAlarms(sum, Boolean(t.remind_30m), Boolean(t.remind_1day), t.start_time, t.title);
+      lines.push('END:VEVENT');
+    }
+
+    // 3. Tóm tắt đầu buổi sáng cho các ngày tới
     for (let offset = 0; offset <= daysAhead; offset++) {
       const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + offset);
       const iso = formatISODate(d);
       const bundle = buildDayBundle(iso);
       if (bundle.counts.total === 0) continue;
       const ymd = iso.replace(/-/g, '');
-
-      const mStart = `${ymd}T${String(mH).padStart(2, '0')}${String(mM).padStart(2, '0')}00`;
-      const mEndM = (mM + 15) % 60;
-      const mEndH = mH + Math.floor((mM + 15) / 60);
-      const mEnd = `${ymd}T${String(mEndH).padStart(2, '0')}${String(mEndM).padStart(2, '0')}00`;
-
+      const endMin = mH * 60 + mM + 15;
       lines.push(
         'BEGIN:VEVENT',
         `UID:morning-${ymd}@lnv.beta`,
         `DTSTAMP:${stamp}`,
-        `DTSTART;TZID=Asia/Ho_Chi_Minh:${mStart}`,
-        `DTEND;TZID=Asia/Ho_Chi_Minh:${mEnd}`,
+        `DTSTART;TZID=${TZ}:${ymd}T${pad(mH)}${pad(mM)}00`,
+        `DTEND;TZID=${TZ}:${ymd}T${pad(Math.floor(endMin / 60) % 24)}${pad(endMin % 60)}00`,
         `SUMMARY:${esc(`🌅 Lịch hôm nay (${bundle.counts.total} mục)`)}`,
         `DESCRIPTION:${esc(bundle.lockscreen_summary)}`,
         'BEGIN:VALARM',
@@ -976,57 +1068,33 @@
         'END:VALARM',
         'END:VEVENT'
       );
-
-      for (const ev of bundle.events) {
-        const [sh, sm] = ev.start.split(':').map(Number);
-        let eh = sh, em = sm + 45;
-        if (ev.end && ev.end.includes(':')) {
-          [eh, em] = ev.end.split(':').map(Number);
-        } else {
-          eh = sh + Math.floor(em / 60);
-          em = em % 60;
-        }
-        const dtS = `${ymd}T${String(sh).padStart(2, '0')}${String(sm).padStart(2, '0')}00`;
-        const dtE = `${ymd}T${String(eh).padStart(2, '0')}${String(em).padStart(2, '0')}00`;
-        const pfx = ev.group_type === 'secondary' ? '📐' : (ev.group_type === 'primary' ? '🏫' : '📌');
-        const sum = `${pfx} ${ev.title}`;
-
-        lines.push(
-          'BEGIN:VEVENT',
-          `UID:${ev.id}@lnv.beta`,
-          `DTSTAMP:${stamp}`,
-          `DTSTART;TZID=Asia/Ho_Chi_Minh:${dtS}`,
-          `DTEND;TZID=Asia/Ho_Chi_Minh:${dtE}`,
-          `SUMMARY:${esc(sum)}`,
-          `LOCATION:${esc(ev.location)}`,
-          `DESCRIPTION:${esc((ev.group_label || '') + '\n' + (ev.subtitle || ''))}`
-        );
-        if (advOn && ev.remind_30m) {
-          lines.push(
-            'BEGIN:VALARM',
-            `TRIGGER:-PT${advMin}M`,
-            'ACTION:DISPLAY',
-            `DESCRIPTION:${esc(`Còn ${formatLeadTime(advMin)}: ${sum}`)}`,
-            'END:VALARM'
-          );
-        }
-
-        if (ev.kind === 'custom' && ev.remind_1day) {
-          lines.push(
-            'BEGIN:VALARM',
-            'TRIGGER:-P1D',
-            'ACTION:DISPLAY',
-            `DESCRIPTION:${esc(`Nhắc trước 1 ngày: Ngày mai ${ev.start} - ${ev.title}`)}`,
-            'END:VALARM'
-          );
-        }
-        lines.push('END:VEVENT');
-      }
     }
 
     lines.push('END:VCALENDAR');
-    const blob = new Blob([lines.join('\r\n')], { type: 'text/calendar;charset=utf-8' });
-    await global.NativeBridge.exportFile('Lich_Nhac_Viec.ics', blob);
+    // Gấp dòng dài theo chuẩn iCalendar (tối đa 75 byte/dòng, không cắt giữa ký tự)
+    const enc = new TextEncoder();
+    const fold = (line) => {
+      if (enc.encode(line).length <= 75) return line;
+      const out = [];
+      let cur = '';
+      let limit = 75;
+      for (const ch of line) {
+        if (enc.encode(cur + ch).length > limit) {
+          out.push(cur);
+          cur = '';
+          limit = 74; // dòng nối bắt đầu bằng 1 dấu cách
+        }
+        cur += ch;
+      }
+      out.push(cur);
+      return out.join('\r\n ');
+    };
+    return lines.map(fold).join('\r\n');
+  }
+
+  async function exportCalendarIcs(daysAhead = 35) {
+    const blob = new Blob([buildCalendarIcs(daysAhead)], { type: 'text/calendar;charset=utf-8' });
+    await global.NativeBridge.exportFile('Lich_Nhac_Viec.ics', blob, { preferShare: true });
   }
 
   /**
@@ -1111,6 +1179,7 @@
     exportCurrentScheduleXlsx,
     listScheduleSources,
     exportCalendarIcs,
+    buildCalendarIcs,
     checkDueRemindersForeground,
     formatISODate,
     formatLeadTime,

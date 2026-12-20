@@ -254,6 +254,43 @@ function splitSubtitleParts(sub) {
     .filter(Boolean);
 }
 
+// ===== Tô màu từng lớp theo nơi học (cùng TQK = xanh lá, nơi khác = màu khác) =====
+function foldVi(txt) {
+  return String(txt || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
+}
+
+function placeKeyOf(line) {
+  const parens = [...String(line).matchAll(/\(([^()]*)\)/g)].map((m) => m[1]);
+  if (!parens.length) return null;
+  const all = foldVi(parens.join(' , '));
+  if (/\btqk\b/.test(all)) return { key: 'tqk', label: 'TQK' };
+  const room = all.match(/(?:^|[\s,])(?:phong|p)\.?\s*(\d+(?:[.,]\d+)?)/);
+  if (room) return { key: `p${room[1].replace(',', '.')}`, label: `Phòng ${room[1]}` };
+  // Lấy phần chỉ nơi chốn đầu tiên, bỏ phần tên giáo viên (T./Cô/Thầy)
+  for (const p of parens) {
+    const seg = p.split(',')[0].trim();
+    if (!seg || /^(t\.|co |thay |c\.)/.test(foldVi(seg))) continue;
+    return { key: foldVi(seg).replace(/\s+/g, ' '), label: seg };
+  }
+  return null;
+}
+
+const PLACE_COLORS = [
+  { fg: '#2563eb', bg: 'rgba(37, 99, 235, 0.14)' },   // xanh dương
+  { fg: '#9333ea', bg: 'rgba(147, 51, 234, 0.13)' },  // tím
+  { fg: '#e11d48', bg: 'rgba(225, 29, 72, 0.12)' },   // hồng đỏ
+  { fg: '#ea580c', bg: 'rgba(234, 88, 12, 0.13)' },   // cam
+  { fg: '#0891b2', bg: 'rgba(8, 145, 178, 0.14)' },   // xanh ngọc
+  { fg: '#a16207', bg: 'rgba(161, 98, 7, 0.13)' },    // nâu vàng
+];
+
+function placeColorOf(place) {
+  if (place.key === 'tqk') return { fg: '#059669', bg: 'rgba(5, 150, 105, 0.15)' };
+  let h = 0;
+  for (const ch of place.key) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return PLACE_COLORS[h % PLACE_COLORS.length];
+}
+
 // Hiện "A | B | C" thành từng dòng trong ô sửa để dễ chỉnh
 function notesToLines(txt) {
   return splitSubtitleParts(txt).join('\n');
@@ -266,7 +303,7 @@ function cleanMultiline(txt) {
 
 function buildTitleAndDetailHtml(title, subtitle) {
   const parts = splitSubtitleParts(subtitle);
-  if (parts.length < 2) {
+  if (parts.length < 2 && !(parts.length === 1 && placeKeyOf(parts[0]))) {
     return {
       title,
       detail: subtitle ? `<div class="ev-subtitle">${subtitle}</div>` : '',
@@ -279,11 +316,18 @@ function buildTitleAndDetailHtml(title, subtitle) {
   const names = (m ? m[2] : String(title)).split(/\s+•\s+/).map((x) => x.trim());
   const lowerParts = parts.map((x) => x.toLowerCase());
   const sameList = names.length >= 2
-    && names.every((n) => n && lowerParts.some((pt) => pt.startsWith(n.toLowerCase())));
+    && (names.length === parts.length
+      || names.every((n) => n && lowerParts.some((pt) => pt.startsWith(n.toLowerCase()))));
   if (sameList) shortTitle = `${prefix}${names.length} lớp`;
+  const items = parts.map((x) => {
+    const place = placeKeyOf(x);
+    if (!place) return `<li>${x}</li>`;
+    const c = placeColorOf(place);
+    return `<li class="has-place" style="--pc:${c.fg};--pc-bg:${c.bg};" title="${place.label}">${x}</li>`;
+  });
   return {
     title: shortTitle,
-    detail: `<ul class="ev-sub-list">${parts.map((x) => `<li>${x}</li>`).join('')}</ul>`,
+    detail: `<ul class="ev-sub-list">${items.join('')}</ul>`,
   };
 }
 
@@ -636,6 +680,30 @@ function getExportPickKeys() {
   if (!boxes.length) return null;
   const keys = boxes.filter((b) => b.checked).map((b) => b.value);
   return keys.length === boxes.length ? null : keys;
+}
+
+// Hướng dẫn nhận nhắc khi đã tắt app, theo từng loại máy
+function renderBackgroundNotifyGuide() {
+  const box = document.getElementById('bgNotifyGuide');
+  if (!box) return;
+  const nb = window.NativeBridge;
+  if (nb.isNativeApp()) {
+    box.innerHTML = `
+      <h3>🔔 Nhắc cả khi đã tắt app</h3>
+      <p>Bản cài đặt này tự đặt lịch thông báo trên máy cho 10 ngày tới, kể cả khi đã tắt app. Mỗi lần mở app hoặc sửa lịch, danh sách nhắc được cập nhật lại. Chỉ cần bấm <strong>Cấp quyền thông báo</strong> một lần.</p>`;
+    return;
+  }
+  const ios = nb.isIOSDevice();
+  box.innerHTML = `
+    <h3>🔔 Nhắc cả khi đã tắt app${ios ? ' (iPhone)' : ''}</h3>
+    <p>Bản web chỉ tự báo được khi app đang mở. Để điện thoại vẫn báo khi đã tắt app, hãy thêm lịch vào <strong>app Lịch của máy</strong>: app Lịch sẽ báo trước giờ theo cài đặt (mặc định 1 tiếng) và báo tóm tắt mỗi sáng.</p>
+    <ol>
+      <li>Bấm nút <strong>📅 Thêm vào Lịch điện thoại</strong> ở trên.</li>
+      ${ios
+        ? '<li>Trong bảng Chia sẻ chọn <strong>Lịch</strong>. Nếu không thấy, chọn <strong>Lưu vào Tệp</strong>, mở app Tệp, chạm vào tệp <em>Lich_Nhac_Viec.ics</em>.</li><li>Bấm <strong>Thêm tất cả</strong>, nên chọn một lịch riêng (ví dụ "Lịch Nhắc Việc").</li>'
+        : '<li>Mở tệp vừa tải và chọn thêm vào Lịch (Google Calendar / Lịch).</li>'}
+      <li>Khi đổi TKB: xoá lịch riêng đó trong app Lịch rồi thêm lại để không bị trùng.</li>
+    </ol>`;
 }
 
 function setAddModalMode(mode) {
@@ -1702,8 +1770,11 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   document.getElementById('btnExportIcsOffline').onclick = async () => {
     await window.LocalEngine.exportCalendarIcs(35);
-    showToast('📅 Đã tạo tệp đồng bộ Lịch Điện Thoại (.ics)!');
+    showToast(window.NativeBridge.isIOSDevice()
+      ? '📅 Chọn "Lịch" (hoặc Lưu vào Tệp rồi mở tệp) và bấm "Thêm tất cả".'
+      : '📅 Đã tạo tệp lịch (.ics). Mở tệp để thêm vào Lịch điện thoại.');
   };
+  renderBackgroundNotifyGuide();
 
   // Lưu cài đặt trên máy
   document.getElementById('settingsForm').onsubmit = (e) => {
