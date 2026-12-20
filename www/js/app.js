@@ -254,6 +254,16 @@ function splitSubtitleParts(sub) {
     .filter(Boolean);
 }
 
+// Hiện "A | B | C" thành từng dòng trong ô sửa để dễ chỉnh
+function notesToLines(txt) {
+  return splitSubtitleParts(txt).join('\n');
+}
+
+// Gọn dòng trống thừa khi lưu ô nhiều dòng
+function cleanMultiline(txt) {
+  return String(txt || '').split('\n').map((x) => x.trim()).filter(Boolean).join('\n');
+}
+
 function buildTitleAndDetailHtml(title, subtitle) {
   const parts = splitSubtitleParts(subtitle);
   if (parts.length < 2) {
@@ -267,9 +277,10 @@ function buildTitleAndDetailHtml(title, subtitle) {
   const m = String(title).match(/^([^:]{1,40}:\s*)(.+)$/);
   const prefix = m ? m[1] : '';
   const names = (m ? m[2] : String(title)).split(/\s+•\s+/).map((x) => x.trim());
-  const sameList = names.length === parts.length
-    && names.every((n, i) => n && parts[i].toLowerCase().startsWith(n.toLowerCase()));
-  if (sameList) shortTitle = `${prefix}${parts.length} lớp`;
+  const lowerParts = parts.map((x) => x.toLowerCase());
+  const sameList = names.length >= 2
+    && names.every((n) => n && lowerParts.some((pt) => pt.startsWith(n.toLowerCase())));
+  if (sameList) shortTitle = `${prefix}${names.length} lớp`;
   return {
     title: shortTitle,
     detail: `<ul class="ev-sub-list">${parts.map((x) => `<li>${x}</li>`).join('')}</ul>`,
@@ -320,7 +331,8 @@ function buildEventCardElement(ev, typeClass, staggerIdx, highlightInfo, showPla
   `;
 
   card.querySelector('.btn-speak-item').onclick = () => {
-    const txt = `Lúc ${ev.start.replace(':', ' giờ ')}: ${ev.title}. ${ev.location ? 'Tại ' + ev.location + '.' : ''} ${ev.subtitle || ''}`;
+    const detail = splitSubtitleParts(ev.subtitle).join('. ');
+    const txt = `Lúc ${ev.start.replace(':', ' giờ ')}: ${ev.title}. ${ev.location ? 'Tại ' + ev.location + '.' : ''} ${detail}`;
     speakText(txt);
   };
 
@@ -463,7 +475,7 @@ function renderUpcomingTasks(tasks) {
       </div>
       <div class="event-main-col">
         <div class="ev-title">${t.completed ? '✅ ' : ''}${t.title}</div>
-        <div class="ev-subtitle">${t.remind_1day ? '🗓️ Nhắc trước 1 ngày • ' : ''}${t.location || ''} ${t.notes || ''}</div>
+        <div class="ev-subtitle">${t.remind_1day ? '🗓️ Nhắc trước 1 ngày • ' : ''}${t.location || ''} ${splitSubtitleParts(t.notes).join(' • ')}</div>
       </div>
       <div class="event-actions-col">
         <button class="mini-btn btn-edit-up" title="Sửa">✏️</button>
@@ -514,9 +526,9 @@ function loadMonthGrid(year, month) {
     if (cell.counts.personal > 0) dots += '<span class="dp-dot personal"></span>';
 
     div.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:baseline;">
-        <span style="font-weight:800;font-size:0.9rem;">${cell.day}</span>
-        <span style="font-size:0.66rem;color:var(--text-muted);">${cell.lunar_day}</span>
+      <div class="mc-nums">
+        <span class="mc-solar">${cell.day}</span>
+        <span class="mc-lunar">${cell.lunar_day}</span>
       </div>
       <div class="dp-dots" style="justify-content:flex-start;">${dots}</div>
     `;
@@ -676,10 +688,10 @@ function openEditModal(kind, id) {
   document.getElementById('entryLocation').value = item.location || '';
   if (isWeekly) {
     document.getElementById('entryWeekday').value = String(item.weekday ?? 0);
-    document.getElementById('entryNotes').value = item.subtitle || '';
+    document.getElementById('entryNotes').value = notesToLines(item.subtitle);
   } else {
     document.getElementById('entryDate').value = item.task_date || todayISO();
-    document.getElementById('entryNotes').value = item.notes || '';
+    document.getElementById('entryNotes').value = notesToLines(item.notes);
     document.getElementById('entryRemind1Day').checked = Boolean(item.remind_1day);
     document.getElementById('entryRemind30m').checked = item.remind_30m !== false;
   }
@@ -1542,7 +1554,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           end_time: val('entryEnd'),
           title,
           location: val('entryLocation'),
-          subtitle: val('entryNotes'),
+          subtitle: cleanMultiline(val('entryNotes')),
         });
       } else {
         goDate = val('entryDate') || todayISO();
@@ -1554,7 +1566,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           start_time: val('entryStart'),
           end_time: val('entryEnd'),
           location: val('entryLocation'),
-          notes: val('entryNotes'),
+          notes: cleanMultiline(val('entryNotes')),
           remind_1day: document.getElementById('entryRemind1Day').checked,
           remind_30m: document.getElementById('entryRemind30m').checked,
         });
@@ -1577,7 +1589,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         end_time: document.getElementById('entryEnd').value,
         title,
         location: document.getElementById('entryLocation').value.trim(),
-        subtitle: document.getElementById('entryNotes').value.trim(),
+        subtitle: cleanMultiline(document.getElementById('entryNotes').value),
       });
       addModal.classList.remove('open');
       document.getElementById('entryTitle').value = '';
@@ -1593,7 +1605,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         start_time: document.getElementById('entryStart').value,
         end_time: document.getElementById('entryEnd').value,
         location: document.getElementById('entryLocation').value.trim(),
-        notes: document.getElementById('entryNotes').value.trim(),
+        notes: cleanMultiline(document.getElementById('entryNotes').value),
         remind_1day: document.getElementById('entryRemind1Day').checked,
         remind_30m: document.getElementById('entryRemind30m').checked,
       });

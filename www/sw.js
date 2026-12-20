@@ -1,4 +1,4 @@
-const CACHE_NAME = 'lich-nhac-viec-beta-v7';
+const CACHE_NAME = 'lich-nhac-viec-beta-v8';
 const OFFLINE_ASSETS = [
   './',
   './index.html',
