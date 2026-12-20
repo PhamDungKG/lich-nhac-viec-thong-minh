@@ -498,6 +498,47 @@
     saveStore();
   }
 
+  function getWeeklyItem(id) {
+    const w = store.weekly.find((x) => x.id === Number(id));
+    return w ? { ...w } : null;
+  }
+
+  function updateWeeklyItem(id, patch) {
+    const w = store.weekly.find((x) => x.id === Number(id));
+    if (!w) return false;
+    const allowed = ['weekday', 'group_type', 'group_label', 'period_label', 'start_time', 'end_time', 'title', 'location', 'subtitle'];
+    for (const k of allowed) {
+      if (patch[k] !== undefined) w[k] = k === 'weekday' ? Number(patch[k]) : patch[k];
+    }
+    if (patch.group_type && patch.group_label === undefined) {
+      // Đổi khối thì bỏ nhãn cũ để dùng nhãn mặc định của khối mới
+      const oldDefaults = [store.settings.primary_group_title, store.settings.secondary_group_title];
+      if (!w.group_label || oldDefaults.includes(w.group_label)) w.group_label = '';
+    }
+    saveStore();
+    return true;
+  }
+
+  function getCustomTask(id) {
+    const t = store.tasks.find((x) => x.id === Number(id));
+    return t ? { ...t } : null;
+  }
+
+  function updateCustomTask(id, patch) {
+    const t = store.tasks.find((x) => x.id === Number(id));
+    if (!t) return false;
+    const allowed = ['title', 'task_date', 'start_time', 'end_time', 'category', 'group_label', 'period_label', 'location', 'notes', 'remind_1day', 'remind_30m'];
+    for (const k of allowed) {
+      if (patch[k] !== undefined) t[k] = patch[k];
+    }
+    if (patch.category && patch.group_label === undefined) {
+      const oldDefaults = [store.settings.primary_group_title, store.settings.secondary_group_title];
+      if (!t.group_label || oldDefaults.includes(t.group_label)) t.group_label = '';
+    }
+    saveStore();
+    return true;
+  }
+
   function addCustomTask(item) {
     store.tasks.push({
       id: store.nextTaskId++,
@@ -1002,7 +1043,11 @@
     resetToBlankApp,
     addWeeklyItem,
     deleteWeeklyItem,
+    getWeeklyItem,
+    updateWeeklyItem,
     addCustomTask,
+    getCustomTask,
+    updateCustomTask,
     toggleCustomTask,
     deleteCustomTask,
     importScheduleFileOffline,
