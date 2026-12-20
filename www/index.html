@@ -14,8 +14,8 @@
 
   <!-- Font Be Vietnam Pro đóng gói sẵn trong app: hiển thị đẹp, chuẩn dấu Tiếng Việt kể cả khi không có mạng -->
   <link rel="stylesheet" href="./fonts/be-vietnam-pro.css" />
-  <link rel="stylesheet" href="./css/styles.css?v=beta5" />
-  <link rel="stylesheet" href="./css/schedule-import.css?v=beta5" />
+  <link rel="stylesheet" href="./css/styles.css?v=beta6" />
+  <link rel="stylesheet" href="./css/schedule-import.css?v=beta6" />
 </head>
 <body>
   <!-- LỚP KÍNH MỜ BẢO VỆ THANH TRẠNG THÁI IPHONE KHI CUỘN TRANG -->
@@ -198,6 +198,14 @@
           </div>
           <button type="submit" class="btn-primary btn-gold btn-full">♻️ Khôi Phục / Áp Dụng Lịch Ngay</button>
         </form>
+
+        <div class="export-pick" id="exportPickBox">
+          <div class="export-pick-head">
+            <h3>🗂️ Chọn TKB muốn xuất</h3>
+            <button type="button" id="btnExportPickAll" class="mini-btn" style="width:auto;padding:0 10px;">Chọn tất cả</button>
+          </div>
+          <div id="exportPickList" class="export-pick-list"></div>
+        </div>
 
         <div class="action-grid">
           <div class="action-box">
@@ -741,12 +749,12 @@
   <!-- CÁC MODULE ĐỘC LẬP 100% OFFLINE (KHÔNG CẦN SERVER KHI ĐÓNG GÓI APK / AAB / IPA) -->
   <script src="./vendor/xlsx.full.min.js"></script>
   <script src="./vendor/tesseract.min.js"></script>
-  <script src="./js/lunar-wisdom.js?v=beta5"></script>
-  <script src="./js/native-bridge.js?v=beta5"></script>
-  <script src="./js/local-engine.js?v=beta5"></script>
-  <script src="./js/image-schedule-scanner.js?v=beta5"></script>
-  <script src="./js/schedule-parser.js?v=beta5"></script>
-  <script src="./js/schedule-import.js?v=beta5"></script>
-  <script src="./js/app.js?v=beta5"></script>
+  <script src="./js/lunar-wisdom.js?v=beta6"></script>
+  <script src="./js/native-bridge.js?v=beta6"></script>
+  <script src="./js/local-engine.js?v=beta6"></script>
+  <script src="./js/image-schedule-scanner.js?v=beta6"></script>
+  <script src="./js/schedule-parser.js?v=beta6"></script>
+  <script src="./js/schedule-import.js?v=beta6"></script>
+  <script src="./js/app.js?v=beta6"></script>
 </body>
 </html>
