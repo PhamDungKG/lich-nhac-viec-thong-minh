@@ -14,8 +14,8 @@
 
   <!-- Font Be Vietnam Pro đóng gói sẵn trong app: hiển thị đẹp, chuẩn dấu Tiếng Việt kể cả khi không có mạng -->
   <link rel="stylesheet" href="./fonts/be-vietnam-pro.css" />
-  <link rel="stylesheet" href="./css/styles.css?v=beta6" />
-  <link rel="stylesheet" href="./css/schedule-import.css?v=beta6" />
+  <link rel="stylesheet" href="./css/styles.css?v=beta7" />
+  <link rel="stylesheet" href="./css/schedule-import.css?v=beta7" />
 </head>
 <body>
   <!-- LỚP KÍNH MỜ BẢO VỆ THANH TRẠNG THÁI IPHONE KHI CUỘN TRANG -->
@@ -439,6 +439,11 @@
           <input type="text" id="entryTitle" class="form-control" placeholder="VD: Dạy lớp 10A1 / Họp chuyên môn / Ca tối..." required />
         </div>
 
+        <div class="form-group">
+          <label for="entryNotes">Chi tiết / Ghi chú <small class="label-hint">(mỗi lớp hoặc mỗi ý một dòng)</small></label>
+          <textarea id="entryNotes" class="form-control form-textarea" rows="3" placeholder="VD:&#10;12.1 Hà (Trên TQK)&#10;12G2 (Phòng 2.2)"></textarea>
+        </div>
+
         <div class="form-row">
           <div class="form-group" id="dateFieldWrap">
             <label for="entryDate">Ngày diễn ra *</label>
@@ -488,10 +493,6 @@
           </div>
         </div>
 
-        <div class="form-group">
-          <label for="entryNotes">Ghi chú ngắn</label>
-          <input type="text" id="entryNotes" class="form-control" placeholder="Nội dung bài hoặc vật dụng cần chuẩn bị..." />
-        </div>
 
         <div class="form-group" id="dateRemindChecks">
           <label>Tự động nhắc & đọc lời</label>
@@ -749,12 +750,12 @@
   <!-- CÁC MODULE ĐỘC LẬP 100% OFFLINE (KHÔNG CẦN SERVER KHI ĐÓNG GÓI APK / AAB / IPA) -->
   <script src="./vendor/xlsx.full.min.js"></script>
   <script src="./vendor/tesseract.min.js"></script>
-  <script src="./js/lunar-wisdom.js?v=beta6"></script>
-  <script src="./js/native-bridge.js?v=beta6"></script>
-  <script src="./js/local-engine.js?v=beta6"></script>
-  <script src="./js/image-schedule-scanner.js?v=beta6"></script>
-  <script src="./js/schedule-parser.js?v=beta6"></script>
-  <script src="./js/schedule-import.js?v=beta6"></script>
-  <script src="./js/app.js?v=beta6"></script>
+  <script src="./js/lunar-wisdom.js?v=beta7"></script>
+  <script src="./js/native-bridge.js?v=beta7"></script>
+  <script src="./js/local-engine.js?v=beta7"></script>
+  <script src="./js/image-schedule-scanner.js?v=beta7"></script>
+  <script src="./js/schedule-parser.js?v=beta7"></script>
+  <script src="./js/schedule-import.js?v=beta7"></script>
+  <script src="./js/app.js?v=beta7"></script>
 </body>
 </html>
