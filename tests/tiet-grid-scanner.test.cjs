@@ -28,3 +28,15 @@ test('tách ô môn học: môn / phòng / giảng viên / tiến độ', () => 
   assert.strictEqual(d.subtitle, 'CN.Huyền (39/75-TH)');
   assert.strictEqual(T.splitCell(['Văn 1182']).title, 'Văn 11B2');
 });
+
+test('khung giờ tự chỉnh cho từng trường', () => {
+  const SP = require('../www/js/schedule-parser.js');
+  const p = SP.buildPeriods({ morning: '06:45', afternoon: '12:30', evening: '17:45', minutes: 50, brk: 10 });
+  assert.deepStrictEqual(p.morning[0], ['06:45', '07:35']);
+  assert.deepStrictEqual(p.morning[1], ['07:45', '08:35']);
+  assert.deepStrictEqual(p.afternoon[0], ['12:30', '13:20']);
+  assert.deepStrictEqual(p.evening[3], ['20:45', '21:35']);
+  SP.setCustomPeriods({ morning: '06:45', minutes: 50, brk: 10 }, false);
+  assert.deepStrictEqual(SP.periodTimes(2, 'morning', SP.PERIOD_PRESETS.custom).start, '07:45');
+  assert.deepStrictEqual(SP.periodTimes(1, 'evening', SP.PERIOD_PRESETS.custom).start, '18:00');
+});

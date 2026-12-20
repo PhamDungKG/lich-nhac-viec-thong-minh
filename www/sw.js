@@ -1,4 +1,4 @@
-const CACHE_NAME = 'lich-nhac-viec-beta-v11';
+const CACHE_NAME = 'lich-nhac-viec-beta-v12';
 const OFFLINE_ASSETS = [
   './',
   './index.html',
@@ -30,6 +30,7 @@ const OFFLINE_ASSETS = [
   './js/image-schedule-scanner.js?v=beta10',
   './js/schedule-parser.js?v=beta10',
   './js/schedule-import.js?v=beta10',
+  './js/period-settings.js?v=beta10',
   './css/schedule-import.css?v=beta10',
   './vendor/pdfjs/pdf.min.js',
   './vendor/pdfjs/pdf.worker.min.js',

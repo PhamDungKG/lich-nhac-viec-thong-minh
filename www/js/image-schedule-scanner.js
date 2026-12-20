@@ -79,6 +79,12 @@
   }
 
   function getPeriodsConfig(presetKey) {
+    // Khung giờ tự chỉnh / bộ giờ khác nằm trong ScheduleParser (dạng mảng) => đổi sang dạng {1: {start, end, label}}
+    const sp = global.ScheduleParser && global.ScheduleParser.PERIOD_PRESETS[presetKey];
+    if ((presetKey === 'custom' || !PERIOD_PRESETS[presetKey]) && sp) {
+      const conv = (arr, name) => Object.fromEntries((arr || []).map((r, i) => [i + 1, { start: r[0], end: r[1], label: `Tiết ${i + 1} (${name})` }]));
+      return { morning: conv(sp.morning, 'Sáng'), afternoon: conv(sp.afternoon, 'Chiều'), evening: conv(sp.evening, 'Tối') };
+    }
     return PERIOD_PRESETS[presetKey] || DEFAULT_SCHOOL_PERIODS;
   }
 
