@@ -1,10 +1,10 @@
-const CACHE_NAME = 'lich-nhac-viec-beta-v9';
+const CACHE_NAME = 'lich-nhac-viec-beta-v10';
 const OFFLINE_ASSETS = [
   './',
   './index.html',
   './manifest.json',
   './privacy.html',
-  './css/styles.css?v=beta4',
+  './css/styles.css?v=beta9',
   './fonts/be-vietnam-pro.css',
   './fonts/be-vietnam-pro-vietnamese-400-normal.woff2',
   './fonts/be-vietnam-pro-latin-ext-400-normal.woff2',
@@ -23,18 +23,19 @@ const OFFLINE_ASSETS = [
   './fonts/be-vietnam-pro-latin-800-normal.woff2',
   './vendor/xlsx.full.min.js',
   './vendor/tesseract.min.js',
-  './js/lunar-wisdom.js?v=beta4',
-  './js/native-bridge.js?v=beta4',
-  './js/local-engine.js?v=beta4',
-  './js/image-schedule-scanner.js?v=beta4',
-  './js/schedule-parser.js?v=beta4',
-  './js/schedule-import.js?v=beta4',
-  './css/schedule-import.css?v=beta4',
+  './js/lunar-wisdom.js?v=beta9',
+  './js/native-bridge.js?v=beta9',
+  './js/local-engine.js?v=beta9',
+  './js/image-schedule-scanner.js?v=beta9',
+  './js/schedule-parser.js?v=beta9',
+  './js/schedule-import.js?v=beta9',
+  './css/schedule-import.css?v=beta9',
   './vendor/pdfjs/pdf.min.js',
   './vendor/pdfjs/pdf.worker.min.js',
   './vendor/tesseract/worker.min.js',
   './vendor/tesseract/lang/vie.traineddata.gz',
-  './js/app.js?v=beta4',
+  './js/news-clock.js?v=beta9',
+  './js/app.js?v=beta9',
   './assets/icon-192.png',
   './assets/icon-512.png',
   './assets/lucky/lucky_maivang.jpg',
@@ -70,6 +71,8 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
+  // Chỉ lưu bộ nhớ đệm tệp của app; tin tức (trang khác) luôn lấy mới từ mạng
+  if (new URL(event.request.url).origin !== self.location.origin) return;
   event.respondWith(
     fetch(event.request)
       .then((resp) => {
