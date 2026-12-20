@@ -86,22 +86,75 @@
     }
   }
 
+  // ===== Chọn TKB để xuất: mỗi "nguồn" là một nơi / khối lịch (theo nhãn nhóm) =====
+  function defaultLabelForGroup(gtype) {
+    if (gtype === 'secondary') return store.settings.secondary_group_title || 'Trung tâm / Dạy thêm';
+    if (gtype === 'personal') return 'Cơ sở khác / Cá nhân';
+    return store.settings.primary_group_title || 'Trường / Công việc chính';
+  }
+
+  function normalizeGroupType(g) {
+    if (g === 'school') return 'primary';
+    if (g === 'center') return 'secondary';
+    return g || 'primary';
+  }
+
+  function sourceKeyOf(gtype, label) {
+    const g = normalizeGroupType(gtype);
+    return `${g}::${label || defaultLabelForGroup(g)}`;
+  }
+
+  function listScheduleSources() {
+    const map = new Map();
+    const bump = (gtype, label, field) => {
+      const g = normalizeGroupType(gtype);
+      const key = sourceKeyOf(g, label);
+      if (!map.has(key)) map.set(key, { key, group_type: g, label: label || defaultLabelForGroup(g), weekly_count: 0, task_count: 0 });
+      map.get(key)[field]++;
+    };
+    store.weekly.forEach((w) => bump(w.group_type, w.group_label, 'weekly_count'));
+    store.tasks.forEach((t) => bump(t.category, t.group_label, 'task_count'));
+    const order = { primary: 0, secondary: 1, personal: 2 };
+    return [...map.values()].sort((a, b) => (order[a.group_type] ?? 3) - (order[b.group_type] ?? 3) || a.label.localeCompare(b.label, 'vi'));
+  }
+
+  // keys: mảng key từ listScheduleSources(); null/undefined = xuất tất cả
+  function pickScheduleData(keys) {
+    if (!Array.isArray(keys)) return { weekly: store.weekly, tasks: store.tasks, partial: false };
+    const set = new Set(keys);
+    return {
+      weekly: store.weekly.filter((w) => set.has(sourceKeyOf(w.group_type, w.group_label))),
+      tasks: store.tasks.filter((t) => set.has(sourceKeyOf(t.category, t.group_label))),
+      partial: true,
+    };
+  }
+
+  function exportNameSuffix(keys) {
+    if (!Array.isArray(keys)) return '';
+    const labels = listScheduleSources().filter((x) => keys.includes(x.key)).map((x) => x.label);
+    if (labels.length !== 1) return labels.length ? `_${labels.length}_TKB` : '';
+    const slug = labels[0].normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D')
+      .replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40);
+    return slug ? `_${slug}` : '';
+  }
+
   /**
    * Xuất bản Sao lưu trọn gói (.json Backup) gồm cả Hồ sơ, Cài đặt, Lịch tuần & Việc đặt trước
    */
-  async function exportFullBackupJson() {
+  async function exportFullBackupJson(keys) {
     const disp = store.settings.display_name || 'Ca_Nhan';
+    const picked = pickScheduleData(keys);
     const payload = {
       backup_version: '1.0',
       exported_at: new Date().toISOString(),
       profile_and_settings: { ...store.settings },
-      weekly: store.weekly,
-      tasks: store.tasks,
+      weekly: picked.weekly,
+      tasks: picked.tasks,
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
     const cleanName = disp.replace(/\s+/g, '_');
     const todayStr = formatISODate(new Date());
-    await global.NativeBridge.exportFile(`Backup_Lich_Nhac_Viec_${cleanName}_${todayStr}.json`, blob);
+    await global.NativeBridge.exportFile(`Backup_Lich_Nhac_Viec_${cleanName}${exportNameSuffix(keys)}_${todayStr}.json`, blob);
   }
 
   function jsDateToWeekdayMonday0(dt) {
@@ -821,8 +874,9 @@
     return applyScannedScheduleSmart(enriched, { saveMode: mappedMode }).added;
   }
 
-  async function exportCurrentScheduleXlsx() {
+  async function exportCurrentScheduleXlsx(keys) {
     if (!global.XLSX) return;
+    const picked = pickScheduleData(keys);
     const wb = global.XLSX.utils.book_new();
     const disp = store.settings.display_name || 'Ca_Nhan';
 
@@ -830,7 +884,7 @@
       [`FILE CẬP NHẬT LỊCH — ${disp} (Sửa file này rồi nạp lại lên App khi đổi lịch)`],
       ['Thứ', 'Nhóm lịch', 'Tên đơn vị / Nhóm', 'Tiết / Ca', 'Giờ bắt đầu', 'Giờ kết thúc', 'Nội dung / Lớp dạy', 'Địa điểm', 'Chi tiết / Phòng / Ghi chú', 'Khối PPCT', 'Tiết thứ'],
     ];
-    for (const w of store.weekly) {
+    for (const w of picked.weekly) {
       const gVi = w.group_type === 'secondary' ? 'Trung tâm / Dạy thêm' : (w.group_type === 'personal' ? 'Cá nhân' : 'Trường / Công việc chính');
       aoa1.push([
         WEEKDAY_NAMES_VI[w.weekday] || 'Thứ Hai',
@@ -853,7 +907,7 @@
       ['BẢNG 2: CÔNG VIỆC ĐẶT TRƯỚC THEO NGÀY'],
       ['Ngày (YYYY-MM-DD)', 'Giờ bắt đầu', 'Giờ kết thúc', 'Nhóm lịch', 'Nội dung công việc', 'Địa điểm', 'Ghi chú', 'Nhắc trước 1 ngày', 'Nhắc trước 30 phút'],
     ];
-    for (const t of store.tasks) {
+    for (const t of picked.tasks) {
       aoa2.push([
         t.task_date,
         t.start_time,
@@ -872,7 +926,7 @@
     const wbOut = global.XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
     const blob = new Blob([wbOut], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
     const cleanName = disp.replace(/\s+/g, '_');
-    await global.NativeBridge.exportFile(`File_Cap_Nhat_Lich_${cleanName}.xlsx`, blob);
+    await global.NativeBridge.exportFile(`File_Cap_Nhat_Lich_${cleanName}${exportNameSuffix(keys)}.xlsx`, blob);
   }
 
   async function exportCalendarIcs(daysAhead = 35) {
@@ -1055,6 +1109,7 @@
     applyScannedWeeklyItems,
     applyScannedScheduleSmart,
     exportCurrentScheduleXlsx,
+    listScheduleSources,
     exportCalendarIcs,
     checkDueRemindersForeground,
     formatISODate,

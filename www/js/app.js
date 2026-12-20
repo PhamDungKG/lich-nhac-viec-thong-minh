@@ -139,6 +139,7 @@ function loadDay(dateStr, animateFlip = false) {
   const data = window.LocalEngine.getBootstrapData(dateStr || state.selectedDate || todayISO());
   state.bootstrap = data;
   state.selectedDate = data.day.date;
+  renderExportPicker();
 
   const obModal = document.getElementById('onboardingModal');
   if (data.settings.onboarded !== '1') {
@@ -245,6 +246,36 @@ function findHighlightedEventId(day) {
   return { id: null, mode: '' };
 }
 
+// Ca gộp nhiều lớp: phần chi tiết dạng "A (...) | B (...) | C (...)" -> mỗi lớp một gạch đầu dòng.
+function splitSubtitleParts(sub) {
+  return String(sub || '')
+    .split(/\s*\|\s*|\n+/)
+    .map((x) => x.trim())
+    .filter(Boolean);
+}
+
+function buildTitleAndDetailHtml(title, subtitle) {
+  const parts = splitSubtitleParts(subtitle);
+  if (parts.length < 2) {
+    return {
+      title,
+      detail: subtitle ? `<div class="ev-subtitle">${subtitle}</div>` : '',
+    };
+  }
+  // Nếu tiêu đề chỉ là danh sách các lớp nối bằng " • " (đã có trong gạch đầu dòng) thì rút gọn.
+  let shortTitle = title;
+  const m = String(title).match(/^([^:]{1,40}:\s*)(.+)$/);
+  const prefix = m ? m[1] : '';
+  const names = (m ? m[2] : String(title)).split(/\s+•\s+/).map((x) => x.trim());
+  const sameList = names.length === parts.length
+    && names.every((n, i) => n && parts[i].toLowerCase().startsWith(n.toLowerCase()));
+  if (sameList) shortTitle = `${prefix}${parts.length} lớp`;
+  return {
+    title: shortTitle,
+    detail: `<ul class="ev-sub-list">${parts.map((x) => `<li>${x}</li>`).join('')}</ul>`,
+  };
+}
+
 function buildEventCardElement(ev, typeClass, staggerIdx, highlightInfo, showPlaceBadge = false) {
   const isHi = highlightInfo.id === ev.id;
   const card = document.createElement('div');
@@ -265,6 +296,7 @@ function buildEventCardElement(ev, typeClass, staggerIdx, highlightInfo, showPla
   const locBadge = ev.location ? `<span class="ev-badge">📍 ${ev.location}</span>` : '';
   const remindBadge = ev.kind === 'custom' && ev.remind_1day ? '<span class="ev-badge">🗓️ Nhắc trước 1 ngày</span>' : '';
 
+  const td = buildTitleAndDetailHtml(ev.title, ev.subtitle);
   card.innerHTML = `
     <div class="event-time-col">
       <div class="ev-start">${ev.start}</div>
@@ -272,8 +304,8 @@ function buildEventCardElement(ev, typeClass, staggerIdx, highlightInfo, showPla
     </div>
     <div class="event-main-col">
       <div class="ev-meta-line">${statusBadge}${placeBadge}${periodBadge}${locBadge}${remindBadge}</div>
-      <div class="ev-title">${ev.completed ? '✅ ' : ''}${ev.title}</div>
-      ${ev.subtitle ? `<div class="ev-subtitle">${ev.subtitle}</div>` : ''}
+      <div class="ev-title">${ev.completed ? '✅ ' : ''}${td.title}</div>
+      ${td.detail}
     </div>
     <div class="event-actions-col">
       <button class="mini-btn btn-speak-item" title="Nghe đọc mục này">🔊</button>
@@ -546,6 +578,52 @@ function switchView(viewId) {
   if (viewId === 'view-calendar') {
     loadMonthGrid(state.monthYear.year, state.monthYear.month);
   }
+  if (viewId === 'view-files') renderExportPicker();
+}
+
+// Danh sách TKB để chọn khi xuất Backup / Excel. Giữ lựa chọn cũ khi vẽ lại.
+const exportPickState = { unchecked: new Set() };
+
+function renderExportPicker() {
+  const list = document.getElementById('exportPickList');
+  if (!list || !window.LocalEngine.listScheduleSources) return;
+  const sources = window.LocalEngine.listScheduleSources();
+  list.innerHTML = '';
+  if (!sources.length) {
+    list.innerHTML = '<p style="font-size:0.84rem;color:var(--text-muted);">Chưa có lịch nào để xuất.</p>';
+    return;
+  }
+  const icon = { primary: '🏫', secondary: '📐', personal: '🌟' };
+  sources.forEach((src) => {
+    const counts = [];
+    if (src.weekly_count) counts.push(`${src.weekly_count} mục lịch tuần`);
+    if (src.task_count) counts.push(`${src.task_count} mục theo ngày`);
+    const row = document.createElement('label');
+    row.className = 'check-item';
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.value = src.key;
+    cb.checked = !exportPickState.unchecked.has(src.key);
+    cb.onchange = () => {
+      if (cb.checked) exportPickState.unchecked.delete(src.key);
+      else exportPickState.unchecked.add(src.key);
+    };
+    const span = document.createElement('span');
+    span.textContent = `${icon[src.group_type] || '📌'} ${src.label} `;
+    const small = document.createElement('small');
+    small.textContent = `(${counts.join(', ')})`;
+    span.appendChild(small);
+    row.append(cb, span);
+    list.appendChild(row);
+  });
+}
+
+// null = xuất tất cả; [] = chưa chọn gì
+function getExportPickKeys() {
+  const boxes = [...document.querySelectorAll('#exportPickList input[type="checkbox"]')];
+  if (!boxes.length) return null;
+  const keys = boxes.filter((b) => b.checked).map((b) => b.value);
+  return keys.length === boxes.length ? null : keys;
 }
 
 function setAddModalMode(mode) {
@@ -1556,15 +1634,24 @@ document.addEventListener('DOMContentLoaded', async () => {
   };
 
   // Sao lưu trọn gói ra file Backup (.json)
+  document.getElementById('btnExportPickAll').onclick = () => {
+    exportPickState.unchecked.clear();
+    renderExportPicker();
+  };
+
   document.getElementById('btnExportFullBackupJson').onclick = async () => {
-    await window.LocalEngine.exportFullBackupJson();
-    showToast('💾 Đã tải xuống file Backup trọn gói (.json)!');
+    const keys = getExportPickKeys();
+    if (keys && !keys.length) { showToast('Bạn chưa chọn TKB nào để xuất.'); return; }
+    await window.LocalEngine.exportFullBackupJson(keys);
+    showToast(keys ? `💾 Đã tải file Backup (${keys.length} TKB đã chọn)!` : '💾 Đã tải xuống file Backup trọn gói (.json)!');
   };
 
   // Xuất File Excel hiện tại Offline
   document.getElementById('btnExportCurrentXlsx').onclick = async () => {
-    await window.LocalEngine.exportCurrentScheduleXlsx();
-    showToast('📥 Đã xuất file Excel cập nhật lịch!');
+    const keys = getExportPickKeys();
+    if (keys && !keys.length) { showToast('Bạn chưa chọn TKB nào để xuất.'); return; }
+    await window.LocalEngine.exportCurrentScheduleXlsx(keys);
+    showToast(keys ? `📥 Đã xuất Excel (${keys.length} TKB đã chọn)!` : '📥 Đã xuất file Excel cập nhật lịch!');
   };
 
   // Đặt lại về App Trắng 100%
