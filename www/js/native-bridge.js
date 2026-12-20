@@ -367,8 +367,31 @@
     }, 500);
   }
 
-  async function exportFile(filename, blob) {
+  function isIOSDevice() {
+    const ua = navigator.userAgent || '';
+    return /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  }
+
+  function isStandaloneWebApp() {
+    return window.navigator.standalone === true
+      || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+  }
+
+  async function exportFile(filename, blob, opts = {}) {
     const plugins = getPlugins();
+    // iPhone bản web thêm vào màn hình chính: tải tệp thường không mở được, nên dùng bảng Chia sẻ
+    if (!isNativeApp() && (opts.preferShare || isStandaloneWebApp()) && isIOSDevice()
+        && navigator.canShare && typeof File === 'function') {
+      try {
+        const file = new File([blob], filename, { type: blob.type || 'application/octet-stream' });
+        if (navigator.canShare({ files: [file] })) {
+          await navigator.share({ files: [file], title: filename });
+          return;
+        }
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+    }
     if (isNativeApp() && plugins.Filesystem && plugins.Share) {
       try {
         const base64 = await new Promise((resolve, reject) => {
@@ -402,5 +425,7 @@
     syncNativeScheduledNotifications,
     registerNotificationTapHandler,
     exportFile,
+    isIOSDevice,
+    isStandaloneWebApp,
   };
 })(window);
