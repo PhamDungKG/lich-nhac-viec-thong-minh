@@ -189,8 +189,6 @@ function renderHeaderAndBloc(data) {
 
   document.getElementById('dailyQuoteText').textContent = `“${day.quote.quote}”`;
   document.getElementById('dailyQuoteAuthor').textContent = `— ${day.quote.author}`;
-  document.getElementById('hoangDaoInline').textContent =
-    `✨ Ngày ${day.lunar.can_chi_day} (Tháng ${day.lunar.can_chi_month}) • Hoàng đạo: ${day.lunar.gio_hoang_dao}`;
 
   document.getElementById('luckyImage').src = day.lucky.image_url;
   document.getElementById('luckyTitle').textContent = day.lucky.title;
@@ -281,8 +279,10 @@ function buildEventCardElement(ev, typeClass, staggerIdx, highlightInfo, showPla
       <button class="mini-btn btn-speak-item" title="Nghe đọc mục này">🔊</button>
       ${ev.kind === 'custom'
         ? `<button class="mini-btn btn-toggle-item" title="Hoàn thành">${ev.completed ? '↩️' : '✓'}</button>
+           <button class="mini-btn btn-edit-item" title="Sửa">✏️</button>
            <button class="mini-btn btn-del-task" title="Xóa">🗑️</button>`
-        : `<button class="mini-btn btn-del-weekly" title="Xóa dòng lịch tuần này">🗑️</button>`
+        : `<button class="mini-btn btn-edit-item" title="Sửa lịch">✏️</button>
+           <button class="mini-btn btn-del-weekly" title="Xóa dòng lịch tuần này">🗑️</button>`
       }
     </div>
   `;
@@ -290,6 +290,11 @@ function buildEventCardElement(ev, typeClass, staggerIdx, highlightInfo, showPla
   card.querySelector('.btn-speak-item').onclick = () => {
     const txt = `Lúc ${ev.start.replace(':', ' giờ ')}: ${ev.title}. ${ev.location ? 'Tại ' + ev.location + '.' : ''} ${ev.subtitle || ''}`;
     speakText(txt);
+  };
+
+  card.querySelector('.btn-edit-item').onclick = () => {
+    if (ev.kind === 'custom') openEditModal('date', ev.task_id);
+    else openEditModal('weekly', ev.weekly_id);
   };
 
   if (ev.kind === 'custom') {
@@ -429,9 +434,11 @@ function renderUpcomingTasks(tasks) {
         <div class="ev-subtitle">${t.remind_1day ? '🗓️ Nhắc trước 1 ngày • ' : ''}${t.location || ''} ${t.notes || ''}</div>
       </div>
       <div class="event-actions-col">
-        <button class="mini-btn btn-del-up">🗑️</button>
+        <button class="mini-btn btn-edit-up" title="Sửa">✏️</button>
+        <button class="mini-btn btn-del-up" title="Xóa">🗑️</button>
       </div>
     `;
+    card.querySelector('.btn-edit-up').onclick = () => openEditModal('date', t.id);
     card.querySelector('.btn-del-up').onclick = () => {
       window.LocalEngine.deleteCustomTask(t.id);
       loadDay(state.selectedDate, false);
@@ -541,11 +548,64 @@ function switchView(viewId) {
   }
 }
 
+function setAddModalMode(mode) {
+  const isWeekly = mode === 'weekly';
+  document.getElementById('entryMode').value = isWeekly ? 'weekly' : 'date';
+  document.getElementById('modeBtnWeekly').classList.toggle('active', isWeekly);
+  document.getElementById('modeBtnDate').classList.toggle('active', !isWeekly);
+  document.getElementById('dateFieldWrap').style.display = isWeekly ? 'none' : 'block';
+  document.getElementById('weekdayFieldWrap').style.display = isWeekly ? 'block' : 'none';
+  document.getElementById('dateRemindChecks').style.display = isWeekly ? 'none' : 'block';
+}
+
+function setAddModalEditing(editing) {
+  document.getElementById('addModalTitle').textContent = editing ? '✏️ Sửa Lịch Đã Lưu' : '✨ Thêm Lịch Nhắc Việc Mới';
+  document.getElementById('btnSubmitAdd').textContent = editing ? '💾 Lưu Thay Đổi' : '💾 Lưu Vào Lịch';
+  document.getElementById('addModeSwitch').style.display = editing ? 'none' : '';
+  if (!editing) document.getElementById('entryEditId').value = '';
+}
+
 function openAddModal() {
   const modal = document.getElementById('addModal');
+  setAddModalEditing(false);
+  document.getElementById('addEntryForm').reset();
+  setAddModalMode('date');
   document.getElementById('entryDate').value = state.selectedDate || todayISO();
   document.getElementById('entryWeekday').value = String(state.bootstrap?.day?.weekday ?? 0);
   modal.classList.add('open');
+}
+
+function openEditModal(kind, id) {
+  const isWeekly = kind === 'weekly';
+  const item = isWeekly ? window.LocalEngine.getWeeklyItem(id) : window.LocalEngine.getCustomTask(id);
+  if (!item) {
+    showToast('Không tìm thấy mục lịch này, có thể đã bị xóa.');
+    return;
+  }
+  setAddModalMode(isWeekly ? 'weekly' : 'date');
+  setAddModalEditing(true);
+  document.getElementById('entryEditId').value = String(id);
+
+  let gtype = isWeekly ? (item.group_type || 'primary') : (item.category || 'primary');
+  if (gtype === 'school') gtype = 'primary';
+  if (gtype === 'center') gtype = 'secondary';
+
+  document.getElementById('entryTitle').value = item.title || '';
+  document.getElementById('entryGroupType').value = gtype;
+  document.getElementById('entryStart').value = item.start_time || '';
+  document.getElementById('entryEnd').value = item.end_time || '';
+  document.getElementById('entryPeriod').value = item.period_label || '';
+  document.getElementById('entryLocation').value = item.location || '';
+  if (isWeekly) {
+    document.getElementById('entryWeekday').value = String(item.weekday ?? 0);
+    document.getElementById('entryNotes').value = item.subtitle || '';
+  } else {
+    document.getElementById('entryDate').value = item.task_date || todayISO();
+    document.getElementById('entryNotes').value = item.notes || '';
+    document.getElementById('entryRemind1Day').checked = Boolean(item.remind_1day);
+    document.getElementById('entryRemind30m').checked = item.remind_30m !== false;
+  }
+  document.getElementById('addModal').classList.add('open');
 }
 
 // ==================== QUÉT ĐA ẢNH TKB NHIỀU NƠI & GẮN ĐÚNG NGÀY THÁNG ====================
@@ -1381,30 +1441,54 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('btnCloseAddModal').onclick = () => addModal.classList.remove('open');
   document.getElementById('btnCancelAdd').onclick = () => addModal.classList.remove('open');
 
-  const modeBtnDate = document.getElementById('modeBtnDate');
-  const modeBtnWeekly = document.getElementById('modeBtnWeekly');
-  modeBtnDate.onclick = () => {
-    document.getElementById('entryMode').value = 'date';
-    modeBtnDate.classList.add('active');
-    modeBtnWeekly.classList.remove('active');
-    document.getElementById('dateFieldWrap').style.display = 'block';
-    document.getElementById('weekdayFieldWrap').style.display = 'none';
-    document.getElementById('dateRemindChecks').style.display = 'block';
-  };
-  modeBtnWeekly.onclick = () => {
-    document.getElementById('entryMode').value = 'weekly';
-    modeBtnWeekly.classList.add('active');
-    modeBtnDate.classList.remove('active');
-    document.getElementById('dateFieldWrap').style.display = 'none';
-    document.getElementById('weekdayFieldWrap').style.display = 'block';
-    document.getElementById('dateRemindChecks').style.display = 'none';
-  };
+  document.getElementById('modeBtnDate').onclick = () => setAddModalMode('date');
+  document.getElementById('modeBtnWeekly').onclick = () => setAddModalMode('weekly');
 
   document.getElementById('addEntryForm').onsubmit = (e) => {
     e.preventDefault();
     const mode = document.getElementById('entryMode').value;
     const gtype = document.getElementById('entryGroupType').value;
     const title = document.getElementById('entryTitle').value.trim();
+    const editId = document.getElementById('entryEditId').value;
+
+    if (editId) {
+      const val = (elId) => document.getElementById(elId).value.trim();
+      let ok;
+      let goDate = state.selectedDate;
+      if (mode === 'weekly') {
+        ok = window.LocalEngine.updateWeeklyItem(editId, {
+          weekday: Number(val('entryWeekday')),
+          group_type: gtype,
+          period_label: val('entryPeriod'),
+          start_time: val('entryStart'),
+          end_time: val('entryEnd'),
+          title,
+          location: val('entryLocation'),
+          subtitle: val('entryNotes'),
+        });
+      } else {
+        goDate = val('entryDate') || todayISO();
+        ok = window.LocalEngine.updateCustomTask(editId, {
+          title,
+          task_date: goDate,
+          category: gtype,
+          period_label: val('entryPeriod'),
+          start_time: val('entryStart'),
+          end_time: val('entryEnd'),
+          location: val('entryLocation'),
+          notes: val('entryNotes'),
+          remind_1day: document.getElementById('entryRemind1Day').checked,
+          remind_30m: document.getElementById('entryRemind30m').checked,
+        });
+      }
+      addModal.classList.remove('open');
+      setAddModalEditing(false);
+      showToast(ok
+        ? (mode === 'weekly' ? '✅ Đã lưu thay đổi (áp dụng cho mọi tuần).' : '✅ Đã lưu thay đổi lịch.')
+        : 'Không tìm thấy mục lịch này, có thể đã bị xóa.');
+      loadDay(goDate, true);
+      return;
+    }
 
     if (mode === 'weekly') {
       window.LocalEngine.addWeeklyItem({
@@ -1427,6 +1511,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         title,
         task_date: tDate,
         category: gtype,
+        period_label: document.getElementById('entryPeriod').value.trim(),
         start_time: document.getElementById('entryStart').value,
         end_time: document.getElementById('entryEnd').value,
         location: document.getElementById('entryLocation').value.trim(),
