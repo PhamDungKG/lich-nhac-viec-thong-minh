@@ -79,6 +79,12 @@
   }
 
   function getPeriodsConfig(presetKey) {
+    // Khung giờ tự chỉnh / bộ giờ khác nằm trong ScheduleParser (dạng mảng) => đổi sang dạng {1: {start, end, label}}
+    const sp = global.ScheduleParser && global.ScheduleParser.PERIOD_PRESETS[presetKey];
+    if ((presetKey === 'custom' || !PERIOD_PRESETS[presetKey]) && sp) {
+      const conv = (arr, name) => Object.fromEntries((arr || []).map((r, i) => [i + 1, { start: r[0], end: r[1], label: `Tiết ${i + 1} (${name})` }]));
+      return { morning: conv(sp.morning, 'Sáng'), afternoon: conv(sp.afternoon, 'Chiều'), evening: conv(sp.evening, 'Tối') };
+    }
     return PERIOD_PRESETS[presetKey] || DEFAULT_SCHOOL_PERIODS;
   }
 
@@ -574,6 +580,10 @@
     wCtx.fillRect(0, 0, targetW, targetH);
     wCtx.drawImage(croppedCanvas, 0, 0, targetW, targetH);
 
+    // Dạng lưới Buổi | Tiết | Thứ 2..CN có ô gộp nhiều tiết (TKB Cao đẳng / Đại học / THPT)
+    const tietItems = await scanTietGridForm(workCanvas, groupType, onProgress, { ...options, scale });
+    if (tietItems && tietItems.length) return tietItems;
+
     const grid = detectTableGridLines(workCanvas);
     const hasTableGrid = grid.xLines.length >= 4 && grid.yLines.length >= 3;
 
@@ -588,6 +598,50 @@
     const words = (result?.data?.words || []).filter((w) => (w.text || '').trim().length > 0);
     const fullText = result?.data?.text || '';
     return extractFromFreeformOrCoordinates(words, fullText, targetW, targetH, groupType, options);
+  }
+
+  async function scanTietGridForm(workCanvas, groupType, onProgress, options = {}) {
+    if (!global.TietGridScanner) return null;
+    let res = null;
+    try {
+      res = await global.TietGridScanner.scan(workCanvas, {
+        ocrOptions: offlineOcrOptions(),
+        periodPreset: options.periodPreset || 'standard_700',
+        scale: options.scale || 1,
+        onProgress,
+      });
+    } catch (err) {
+      console.warn('TietGridScanner lỗi, dùng bộ quét cũ:', err);
+      return null;
+    }
+    if (!res || !res.items.length) return null;
+    const fallbackYear = options.fallbackYear || new Date().getFullYear();
+    // "TỪ NGÀY 21/12/2026 ĐẾN NGÀY 27/12/2026" => Thứ Hai đầu tuần
+    let anchor = null;
+    for (const ln of `${res.topText || ''}\n${res.text || ''}`.split('\n')) {
+      const dt = extractExplicitDateFromText(ln, fallbackYear, false);
+      if (dt) { anchor = dt; break; }
+    }
+    const monday = anchor ? getMondayOfISO(anchor) : null;
+    let items = res.items.map((it) => ({
+      weekday: it.weekday,
+      exact_date: monday ? addDaysISO(monday, it.weekday) : '',
+      group_type: groupType,
+      period_label: it.period_label,
+      start_time: it.start_time,
+      end_time: it.end_time,
+      title: String(it.title || '').replace(/[{}[\]|]/g, ' ').replace(/\s+/g, ' ').trim(),
+      location: it.location || '',
+      subtitle: it.subtitle || '',
+    }));
+    if (options.nameFilter) {
+      const f = items.filter((x) => matchesFuzzyNameFilter(`${x.title} ${x.subtitle}`, options.nameFilter));
+      if (f.length) items = f;
+    }
+    items.sort((a, b) => (a.weekday - b.weekday) || String(a.start_time).localeCompare(String(b.start_time)));
+    items.detectedAnchorDate = monday;
+    items.rawDetectedDate = anchor;
+    return items;
   }
 
   /**

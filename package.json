@@ -9,7 +9,7 @@
     "cap:sync": "npx cap sync",
     "open:android": "npx cap open android",
     "open:ios": "npx cap open ios",
-    "test": "node --test tests/schedule-parser.test.cjs"
+    "test": "node --test tests/schedule-parser.test.cjs tests/tiet-grid-scanner.test.cjs"
   },
   "dependencies": {
     "@capacitor-community/text-to-speech": "^6.0.0",

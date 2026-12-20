@@ -2342,6 +2342,58 @@ select.form-control {
   font-variant-numeric: tabular-nums;
 }
 
+/* Tự chỉnh giờ tiết */
+.period-custom-box {
+  margin-top: 8px;
+  padding: 10px;
+  border-radius: 12px;
+  border: 1px dashed var(--border-color);
+  background: var(--surface-soft);
+}
+.period-custom-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 8px;
+}
+.period-custom-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+.period-custom-grid input {
+  height: 36px;
+  padding: 4px 8px;
+  border-radius: 9px;
+  border: 1px solid var(--border-color);
+  background: var(--surface-solid);
+  color: var(--text-primary);
+  font: inherit;
+  font-weight: 700;
+}
+.period-custom-preview {
+  margin-top: 8px;
+  font-size: 0.74rem;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+/* Dòng phòng + giảng viên của mục vừa quét */
+.sr-extra-line {
+  display: grid;
+  grid-template-columns: minmax(0, 0.7fr) minmax(0, 1.3fr);
+  gap: 6px;
+}
+.scanned-row-card .sr-extra-line input { font-weight: 600; }
+.sr-period {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  padding-left: 2px;
+}
+
 #btnAddFromFilesTab { white-space: nowrap; flex-shrink: 0; }
 
 .bg-notify-guide {

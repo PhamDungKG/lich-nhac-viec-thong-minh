@@ -14,8 +14,8 @@
 
   <!-- Font Be Vietnam Pro đóng gói sẵn trong app: hiển thị đẹp, chuẩn dấu Tiếng Việt kể cả khi không có mạng -->
   <link rel="stylesheet" href="./fonts/be-vietnam-pro.css" />
-  <link rel="stylesheet" href="./css/styles.css?v=beta9" />
-  <link rel="stylesheet" href="./css/schedule-import.css?v=beta9" />
+  <link rel="stylesheet" href="./css/styles.css?v=beta10" />
+  <link rel="stylesheet" href="./css/schedule-import.css?v=beta10" />
 </head>
 <body>
   <!-- LỚP KÍNH MỜ BẢO VỆ THANH TRẠNG THÁI IPHONE KHI CUỘN TRANG -->
@@ -603,7 +603,7 @@
           <input type="date" id="photoEffectiveDate" class="form-control" />
         </div>
         <div class="form-group">
-          <label for="photoPeriodPreset">⏰ Khung giờ Tiết 1 (nếu bảng ghi Tiết)</label>
+          <label for="photoPeriodPreset">⏰ Giờ vào các tiết (nếu bảng ghi Tiết)</label>
           <select id="photoPeriodPreset" class="form-control">
             <option value="standard_700">Sáng 07:00 • Chiều 13:00</option>
             <option value="standard_715">Sáng 07:15 • Chiều 13:30</option>
@@ -715,7 +715,7 @@
           <input type="date" id="tkbEffectiveDate" class="form-control" />
         </div>
         <div class="form-group">
-          <label for="tkbPeriodPreset">⏰ Giờ Tiết 1 (nếu bảng ghi Tiết)</label>
+          <label for="tkbPeriodPreset">⏰ Giờ vào các tiết (nếu bảng ghi Tiết)</label>
           <select id="tkbPeriodPreset" class="form-control">
             <option value="standard_700">Sáng 07:00 • Chiều 13:00</option>
             <option value="standard_715">Sáng 07:15 • Chiều 13:30</option>
@@ -775,13 +775,15 @@
   <!-- CÁC MODULE ĐỘC LẬP 100% OFFLINE (KHÔNG CẦN SERVER KHI ĐÓNG GÓI APK / AAB / IPA) -->
   <script src="./vendor/xlsx.full.min.js"></script>
   <script src="./vendor/tesseract.min.js"></script>
-  <script src="./js/lunar-wisdom.js?v=beta9"></script>
-  <script src="./js/native-bridge.js?v=beta9"></script>
-  <script src="./js/local-engine.js?v=beta9"></script>
-  <script src="./js/image-schedule-scanner.js?v=beta9"></script>
-  <script src="./js/schedule-parser.js?v=beta9"></script>
-  <script src="./js/schedule-import.js?v=beta9"></script>
-  <script src="./js/news-clock.js?v=beta9"></script>
-  <script src="./js/app.js?v=beta9"></script>
+  <script src="./js/lunar-wisdom.js?v=beta10"></script>
+  <script src="./js/native-bridge.js?v=beta10"></script>
+  <script src="./js/local-engine.js?v=beta10"></script>
+  <script src="./js/tiet-grid-scanner.js?v=beta10"></script>
+  <script src="./js/image-schedule-scanner.js?v=beta10"></script>
+  <script src="./js/schedule-parser.js?v=beta10"></script>
+  <script src="./js/schedule-import.js?v=beta10"></script>
+  <script src="./js/period-settings.js?v=beta10"></script>
+  <script src="./js/news-clock.js?v=beta10"></script>
+  <script src="./js/app.js?v=beta10"></script>
 </body>
 </html>

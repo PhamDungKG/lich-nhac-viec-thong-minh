@@ -28,6 +28,9 @@
       afternoon: [
         ['13:00', '13:45'], ['13:55', '14:40'], ['14:55', '15:40'], ['15:45', '16:30'], ['16:35', '17:20'],
       ],
+      evening: [
+        ['18:00', '18:45'], ['18:50', '19:35'], ['19:40', '20:25'], ['20:30', '21:15'], ['21:20', '22:05'],
+      ],
     },
     standard_715: {
       morning: [
@@ -36,8 +39,52 @@
       afternoon: [
         ['13:30', '14:15'], ['14:20', '15:05'], ['15:20', '16:05'], ['16:10', '16:55'], ['17:00', '17:45'],
       ],
+      evening: [
+        ['18:00', '18:45'], ['18:50', '19:35'], ['19:40', '20:25'], ['20:30', '21:15'], ['21:20', '22:05'],
+      ],
     },
   };
+
+  // Khung giờ tự chỉnh (mỗi trường mỗi khác): giờ vào tiết 1 từng buổi + số phút mỗi tiết + phút nghỉ
+  const CUSTOM_PERIODS_KEY = 'lnv_custom_periods';
+  const DEFAULT_CUSTOM_PERIODS = { morning: '07:00', afternoon: '13:00', evening: '18:00', minutes: 45, brk: 5 };
+
+  function buildPeriods(cfg) {
+    const c = { ...DEFAULT_CUSTOM_PERIODS, ...(cfg || {}) };
+    const len = Math.max(20, Math.min(120, Number(c.minutes) || 45));
+    const brk = Math.max(0, Math.min(60, Number(c.brk) || 0));
+    const fmt = (m) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+    const one = (start) => {
+      const mt = String(start || '').match(/^(\d{1,2}):(\d{2})$/);
+      let t = mt ? Number(mt[1]) * 60 + Number(mt[2]) : 7 * 60;
+      const out = [];
+      for (let i = 0; i < 6; i++) {
+        out.push([fmt(t), fmt(t + len)]);
+        t += len + brk;
+      }
+      return out;
+    };
+    return { morning: one(c.morning), afternoon: one(c.afternoon), evening: one(c.evening) };
+  }
+
+  function loadCustomPeriods() {
+    try {
+      if (typeof localStorage === 'undefined') return { ...DEFAULT_CUSTOM_PERIODS };
+      return { ...DEFAULT_CUSTOM_PERIODS, ...JSON.parse(localStorage.getItem(CUSTOM_PERIODS_KEY) || '{}') };
+    } catch (e) {
+      return { ...DEFAULT_CUSTOM_PERIODS };
+    }
+  }
+
+  function setCustomPeriods(cfg, save = true) {
+    const c = { ...DEFAULT_CUSTOM_PERIODS, ...(cfg || {}) };
+    PERIOD_PRESETS.custom = buildPeriods(c);
+    if (save && typeof localStorage !== 'undefined') {
+      try { localStorage.setItem(CUSTOM_PERIODS_KEY, JSON.stringify(c)); } catch (e) { /* bỏ qua */ }
+    }
+    return c;
+  }
+  setCustomPeriods(loadCustomPeriods(), false);
 
   const WEEKDAY_LABELS = ['Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy', 'Chủ Nhật'];
 
@@ -326,7 +373,7 @@
   function periodTimes(period, session, periods) {
     const preset = periods || PERIOD_PRESETS.standard_700;
     let p = Number(period);
-    let ses = session === 'afternoon' || session === 'evening' ? 'afternoon' : 'morning';
+    let ses = session === 'evening' ? (preset.evening ? 'evening' : 'afternoon') : session === 'afternoon' ? 'afternoon' : 'morning';
     if (!session && p > preset.morning.length) { // đánh số liên tục 1..10
       p -= preset.morning.length;
       ses = 'afternoon';
@@ -1448,6 +1495,9 @@
 
   return {
     PERIOD_PRESETS,
+    buildPeriods,
+    loadCustomPeriods,
+    setCustomPeriods,
     WEEKDAY_LABELS,
     SUPPORTED_EXT,
     fold,
