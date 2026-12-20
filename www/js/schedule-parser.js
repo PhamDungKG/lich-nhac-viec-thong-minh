@@ -28,6 +28,9 @@
       afternoon: [
         ['13:00', '13:45'], ['13:55', '14:40'], ['14:55', '15:40'], ['15:45', '16:30'], ['16:35', '17:20'],
       ],
+      evening: [
+        ['18:00', '18:45'], ['18:50', '19:35'], ['19:40', '20:25'], ['20:30', '21:15'], ['21:20', '22:05'],
+      ],
     },
     standard_715: {
       morning: [
@@ -35,6 +38,9 @@
       ],
       afternoon: [
         ['13:30', '14:15'], ['14:20', '15:05'], ['15:20', '16:05'], ['16:10', '16:55'], ['17:00', '17:45'],
+      ],
+      evening: [
+        ['18:00', '18:45'], ['18:50', '19:35'], ['19:40', '20:25'], ['20:30', '21:15'], ['21:20', '22:05'],
       ],
     },
   };
@@ -326,7 +332,7 @@
   function periodTimes(period, session, periods) {
     const preset = periods || PERIOD_PRESETS.standard_700;
     let p = Number(period);
-    let ses = session === 'afternoon' || session === 'evening' ? 'afternoon' : 'morning';
+    let ses = session === 'evening' ? (preset.evening ? 'evening' : 'afternoon') : session === 'afternoon' ? 'afternoon' : 'morning';
     if (!session && p > preset.morning.length) { // đánh số liên tục 1..10
       p -= preset.morning.length;
       ses = 'afternoon';

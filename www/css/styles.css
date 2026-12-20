@@ -2342,6 +2342,20 @@ select.form-control {
   font-variant-numeric: tabular-nums;
 }
 
+/* Dòng phòng + giảng viên của mục vừa quét */
+.sr-extra-line {
+  display: grid;
+  grid-template-columns: minmax(0, 0.7fr) minmax(0, 1.3fr);
+  gap: 6px;
+}
+.scanned-row-card .sr-extra-line input { font-weight: 600; }
+.sr-period {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  padding-left: 2px;
+}
+
 #btnAddFromFilesTab { white-space: nowrap; flex-shrink: 0; }
 
 .bg-notify-guide {

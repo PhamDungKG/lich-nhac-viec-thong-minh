@@ -1002,6 +1002,11 @@ function renderScannedReviewRows() {
       <div class="sr-title-wrap">
         <input type="text" class="sr-title" value="${(row.title || '').replace(/"/g, '&quot;')}" placeholder="Tên lớp / Môn / Công việc..." />
       </div>
+      <div class="sr-extra-line">
+        <input type="text" class="sr-loc" value="${(row.location || '').replace(/"/g, '&quot;')}" placeholder="Phòng" />
+        <input type="text" class="sr-sub" value="${(row.subtitle || '').replace(/"/g, '&quot;')}" placeholder="Giảng viên / ghi chú" />
+      </div>
+      ${row.period_label ? `<div class="sr-period">${row.period_label}</div>` : ''}
     `;
 
     const dateInp = div.querySelector('.sr-date');
@@ -1029,6 +1034,8 @@ function renderScannedReviewRows() {
     div.querySelector('.sr-end').onchange = (e) => { row.end_time = e.target.value.trim(); };
     div.querySelector('.sr-place').oninput = (e) => { row.place_label = e.target.value.trim(); };
     div.querySelector('.sr-title').oninput = (e) => { row.title = e.target.value; };
+    div.querySelector('.sr-loc').oninput = (e) => { row.location = e.target.value.trim(); };
+    div.querySelector('.sr-sub').oninput = (e) => { row.subtitle = e.target.value.trim(); };
     div.querySelector('.sr-del').onclick = () => {
       photoState.scannedRows.splice(idx, 1);
       renderScannedReviewRows();
