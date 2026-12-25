@@ -1,7 +1,7 @@
 {
   "name": "Lịch Nhắc Việc Thông Minh",
   "short_name": "Lịch Nhắc Việc",
-  "description": "Ứng dụng nhắc việc cá nhân Offline theo lịch, đọc lời nhắc Tiếng Việt, cập nhật lịch qua file Excel",
+  "description": "Ứng dụng nhắc việc cá nhân Offline theo lịch, thông báo nhắc trước giờ, cập nhật lịch qua file Excel",
   "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#041611",
