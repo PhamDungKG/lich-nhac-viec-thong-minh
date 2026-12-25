@@ -36,8 +36,6 @@
         advance_enabled: '1',
         reminder_v2: '1',
         prev_day_time: '20:00',
-        voice_name: 'vi-VN-HoaiMyNeural',
-        auto_speak: '1',
         ntfy_topic: `lich-nhac-viec-${randCode}`,
         week_offset: '0',
       },
@@ -197,13 +195,6 @@
     if (h && r) return `${h} tiếng ${r} phút`;
     if (h) return `${h} tiếng`;
     return `${r} phút`;
-  }
-
-  /** "07:30" -> "7 giờ 30", "14:00" -> "14 giờ" (để đọc to cho tự nhiên) */
-  function timeToSpeech(hhmm) {
-    const [h, m] = String(hhmm || '').split(':').map(Number);
-    if (Number.isNaN(h)) return hhmm || '';
-    return m ? `${h} giờ ${m}` : `${h} giờ`;
   }
 
   function getAdvanceMinutes(settings) {
@@ -382,33 +373,6 @@
     }
     const lockscreen_summary = notifBlocks.join('\n\n');
 
-    // Lời đọc giọng nói Tiếng Việt súc tích, đi thẳng vào lời nhắc
-    const speechParts = [
-      `${short_greeting} ${wname} ngày ${dt.getDate()} tháng ${dt.getMonth() + 1}. ${insp.quote.quote}`,
-    ];
-    if (!events.length) {
-      speechParts.push('Hôm nay chưa có công việc nào trong lịch nhắc.');
-    } else {
-      const activePrimary = primary.filter((e) => !e.completed);
-      if (activePrimary.length) {
-        const txt = activePrimary.map((e) => `lúc ${e.start.replace(':', ' giờ ')} ${e.period_label} ${e.title}`).join('; ');
-        speechParts.push(`Lịch chính gồm ${activePrimary.length} mục: ${txt}.`);
-      }
-      if (transition_gap && transition_gap.minutes > 0) {
-        speechParts.push(`Nghỉ chuyển ca ${transition_gap.minutes} phút.`);
-      }
-      const activeSec = secondary.filter((e) => !e.completed);
-      if (activeSec.length) {
-        const txt = activeSec.map((e) => `lúc ${e.start.replace(':', ' giờ ')} ${e.title}`).join('; ');
-        speechParts.push(`Lịch trung tâm chiều tối gồm ${activeSec.length} ca: ${txt}.`);
-      }
-      const activePer = personal.filter((e) => !e.completed);
-      if (activePer.length) {
-        const txt = activePer.map((e) => `lúc ${e.start.replace(':', ' giờ ')} ${e.title}`).join('; ');
-        speechParts.push(`Việc riêng có: ${txt}.`);
-      }
-    }
-
     return {
       date: isoDate,
       weekday: wday,
@@ -430,7 +394,6 @@
         total: events.length,
       },
       lockscreen_summary,
-      morning_speech: speechParts.join(' '),
     };
   }
 
@@ -1117,7 +1080,6 @@
         due.push({
           title: `🌅 Lịch nhắc hôm nay (${bundle.counts.total} mục)`,
           body: bundle.lockscreen_summary,
-          speech: bundle.morning_speech,
         });
       }
     }
@@ -1135,11 +1097,9 @@
         if (store.firedKeys[key]) continue;
         store.firedKeys[key] = Date.now();
         const left = formatLeadTime(startMins - nowMins);
-        const where = ev.location ? ` tại ${ev.location}` : '';
         due.push({
           title: `⏰ Còn ${left} (${ev.start}): ${ev.title}`,
           body: `${ev.group_label}\n${ev.subtitle || ev.location || ''}`,
-          speech: `Xin chào bạn. Còn ${left} nữa, lúc ${timeToSpeech(ev.start)}, bạn có lịch ${ev.title}${where}. Hãy chuẩn bị nhé.`,
         });
       }
     }
@@ -1183,6 +1143,5 @@
     checkDueRemindersForeground,
     formatISODate,
     formatLeadTime,
-    timeToSpeech,
   };
 })(window);

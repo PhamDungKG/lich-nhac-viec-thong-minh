@@ -82,11 +82,6 @@
             <span class="pulse-dot"></span>
             <span id="liveCountdownText">Đang tải lịch sắp tới...</span>
           </span>
-          <button id="btnSpeakDay" class="btn-speak-compact">
-            <span id="speakBtnIcon">🔊</span>
-            <span id="speakBtnLabel">Đọc lời nhắc</span>
-            <span class="voice-wave"><i></i><i></i><i></i><i></i></span>
-          </button>
         </div>
       </section>
 
@@ -297,7 +292,7 @@
           </div>
         </div>
         <div class="btn-stack-mobile">
-          <button id="btnTestNotificationNow" class="btn-primary btn-gold">🔔 Bắn thử thông báo & Đọc lời ngay</button>
+          <button id="btnTestNotificationNow" class="btn-primary btn-gold">🔔 Bắn thử thông báo ngay</button>
           <button id="btnEnableBrowserNotif" class="btn-outline">✅ Cấp quyền thông báo trên máy</button>
           <button id="btnExportIcsOffline" class="btn-primary">📅 Thêm vào Lịch điện thoại (.ics)</button>
         </div>
@@ -334,13 +329,6 @@
               <label for="setPrevDayTime">🗓️ Giờ nhắc trước 1 ngày (buổi tối)</label>
               <input type="time" id="setPrevDayTime" class="form-control" value="20:00" />
             </div>
-            <div class="form-group">
-              <label for="setVoiceName">🎙️ Giọng đọc Tiếng Việt</label>
-              <select id="setVoiceName" class="form-control">
-                <option value="vi-VN-HoaiMyNeural">Giọng Nữ Hoài My (Truyền cảm)</option>
-                <option value="vi-VN-NamMinhNeural">Giọng Nam Minh (Trầm ấm)</option>
-              </select>
-            </div>
           </div>
 
           <div class="form-row">
@@ -361,10 +349,6 @@
             <label class="check-item">
               <input type="checkbox" id="setAdvanceEnabled" checked />
               <span>⏰ Bật nhắc trước mỗi việc (mặc định trước 1 tiếng)</span>
-            </label>
-            <label class="check-item">
-              <input type="checkbox" id="setAutoSpeak" checked />
-              <span>🔊 Đọc to lời nhắc bằng giọng Tiếng Việt</span>
             </label>
           </div>
           <button type="submit" class="btn-primary btn-full">💾 Lưu cài đặt trên thiết bị</button>
@@ -520,7 +504,7 @@
 
 
         <div class="form-group" id="dateRemindChecks">
-          <label>Tự động nhắc & đọc lời</label>
+          <label>Tự động nhắc</label>
           <div class="check-row">
             <label class="check-item">
               <input type="checkbox" id="entryRemind1Day" checked />
@@ -528,7 +512,7 @@
             </label>
             <label class="check-item">
               <input type="checkbox" id="entryRemind30m" checked />
-              <span>⏰ Nhắc trước giờ (1 tiếng) & gộp đọc buổi sáng</span>
+              <span>⏰ Nhắc trước giờ (1 tiếng) & gộp vào tin buổi sáng</span>
             </label>
           </div>
         </div>

@@ -1,6 +1,6 @@
 # Hướng Dẫn Xuất File `.APK` / `.AAB` (CH Play) & `.IPA` (App Store)
 
-Dự án **Lịch Nhắc Việc Thông Minh (Bản Beta)** đã được nâng cấp sang kiến trúc **100% Offline-First + Capacitor 6** (mọi dữ liệu lịch, tính Âm lịch, đọc/xuất Excel `.xlsx`, xuất lịch `.ics`, thông báo màn hình khóa và đọc giọng nói Tiếng Việt đều chạy độc lập ngay trên điện thoại, **không tốn chi phí thuê máy chủ**).
+Dự án **Lịch Nhắc Việc Thông Minh (Bản Beta)** đã được nâng cấp sang kiến trúc **100% Offline-First + Capacitor 6** (mọi dữ liệu lịch, tính Âm lịch, đọc/xuất Excel `.xlsx`, xuất lịch `.ics`, thông báo màn hình khóa đều chạy độc lập ngay trên điện thoại, **không tốn chi phí thuê máy chủ**).
 
 ---
 

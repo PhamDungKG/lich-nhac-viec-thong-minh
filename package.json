@@ -1,7 +1,7 @@
 {
   "name": "lich-nhac-viec-thong-minh",
   "version": "1.2.0",
-  "description": "Ứng dụng Lịch Nhắc Việc Thông Minh Offline - Đọc lời nhắc Tiếng Việt & Cập nhật lịch qua Excel",
+  "description": "Ứng dụng Lịch Nhắc Việc Thông Minh Offline - Thông báo nhắc trước giờ & Cập nhật lịch qua Excel",
   "private": true,
   "scripts": {
     "cap:init-android": "npx cap add android",
@@ -12,7 +12,6 @@
     "test": "node --test tests/schedule-parser.test.cjs tests/tiet-grid-scanner.test.cjs"
   },
   "dependencies": {
-    "@capacitor-community/text-to-speech": "^6.0.0",
     "@capacitor/android": "^7.0.0",
     "@capacitor/core": "^7.0.0",
     "@capacitor/filesystem": "^7.0.0",

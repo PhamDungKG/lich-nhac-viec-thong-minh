@@ -88,13 +88,12 @@ self.addEventListener('fetch', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const targetUrl = (event.notification.data && event.notification.data.url) || './?autovoice=1';
+  const targetUrl = (event.notification.data && event.notification.data.url) || './';
   event.waitUntil(
     clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {
       for (const client of windowClients) {
         if ('focus' in client) {
           client.focus();
-          client.postMessage({ type: 'SPEAK_NOW', speech: event.notification.data && event.notification.data.speech });
           return;
         }
       }

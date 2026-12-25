@@ -6,7 +6,6 @@ const state = {
   selectedDate: null,
   bootstrap: null,
   monthYear: { year: new Date().getFullYear(), month: new Date().getMonth() + 1 },
-  isSpeaking: false,
   swRegistration: null,
 };
 
@@ -41,7 +40,6 @@ function initTactileButtons() {
     'button',
     '.btn-primary',
     '.btn-outline',
-    '.btn-speak-compact',
     '.file-drop-btn',
     '.icon-btn',
     '.mini-btn',
@@ -112,27 +110,6 @@ function spawnConfetti(clientX, clientY) {
     document.body.appendChild(dot);
     setTimeout(() => dot.remove(), 900);
   }
-}
-
-function setSpeakingUI(active) {
-  state.isSpeaking = active;
-  const btn = document.getElementById('btnSpeakDay');
-  const icon = document.getElementById('speakBtnIcon');
-  const label = document.getElementById('speakBtnLabel');
-  if (active) {
-    btn.classList.add('speaking');
-    icon.textContent = '⏹️';
-    label.textContent = 'Dừng đọc';
-  } else {
-    btn.classList.remove('speaking');
-    icon.textContent = '🔊';
-    label.textContent = 'Đọc lời nhắc';
-  }
-}
-
-function speakText(text) {
-  const voice = state.bootstrap?.settings?.voice_name || 'vi-VN-HoaiMyNeural';
-  window.NativeBridge.speakVietnamese(text, voice, setSpeakingUI);
 }
 
 function loadDay(dateStr, animateFlip = false) {
@@ -363,7 +340,6 @@ function buildEventCardElement(ev, typeClass, staggerIdx, highlightInfo, showPla
       ${td.detail}
     </div>
     <div class="event-actions-col">
-      <button class="mini-btn btn-speak-item" title="Nghe đọc mục này">🔊</button>
       ${ev.kind === 'custom'
         ? `<button class="mini-btn btn-toggle-item" title="Hoàn thành">${ev.completed ? '↩️' : '✓'}</button>
            <button class="mini-btn btn-edit-item" title="Sửa">✏️</button>
@@ -373,12 +349,6 @@ function buildEventCardElement(ev, typeClass, staggerIdx, highlightInfo, showPla
       }
     </div>
   `;
-
-  card.querySelector('.btn-speak-item').onclick = () => {
-    const detail = splitSubtitleParts(ev.subtitle).join('. ');
-    const txt = `Lúc ${ev.start.replace(':', ' giờ ')}: ${ev.title}. ${ev.location ? 'Tại ' + ev.location + '.' : ''} ${detail}`;
-    speakText(txt);
-  };
 
   card.querySelector('.btn-edit-item').onclick = () => {
     if (ev.kind === 'custom') openEditModal('date', ev.task_id);
@@ -548,10 +518,8 @@ function renderPhoneAndSettings(data) {
   document.getElementById('setAdvanceEnabled').checked = settings.advance_enabled !== '0';
   document.getElementById('setAdvanceMin').disabled = settings.advance_enabled === '0';
   document.getElementById('setPrevDayTime').value = settings.prev_day_time || '20:00';
-  document.getElementById('setVoiceName').value = settings.voice_name || 'vi-VN-HoaiMyNeural';
   document.getElementById('setShowSchoolWeek').value = settings.show_school_week === '0' ? '0' : '1';
   document.getElementById('setWeekOffset').value = settings.week_offset || '0';
-  document.getElementById('setAutoSpeak').checked = settings.auto_speak !== '0';
 }
 
 function loadMonthGrid(year, month) {
@@ -1400,10 +1368,7 @@ async function runForegroundReminderTick() {
     showToast(r.title, 7000);
     // Trên App gốc, thông báo đã được lập lịch sẵn trên màn hình khóa -> không bắn thêm bản trùng
     if (!window.NativeBridge.isNativeApp()) {
-      await window.NativeBridge.fireImmediateNotification(r.title, r.body, r.speech, state.swRegistration);
-    }
-    if (state.bootstrap?.settings?.auto_speak !== '0' && r.speech) {
-      speakText(r.speech);
+      await window.NativeBridge.fireImmediateNotification(r.title, r.body, state.swRegistration);
     }
   }
 }
@@ -1418,18 +1383,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     try {
       state.swRegistration = await navigator.serviceWorker.register('./sw.js');
-      navigator.serviceWorker.addEventListener('message', (ev) => {
-        if (ev.data && ev.data.type === 'SPEAK_NOW') {
-          const txt = ev.data.speech || state.bootstrap?.day?.morning_speech;
-          if (txt) speakText(txt);
-        }
-      });
     } catch (_) {}
   }
-
-  window.NativeBridge.registerNotificationTapHandler((speechTxt) => {
-    speakText(speechTxt);
-  });
 
   // Bộ cài luôn khởi đầu là Lịch Trắng 100% (chỉ hiển thị dữ liệu khi người dùng tự thêm hoặc khôi phục file Backup)
   loadDay(todayISO(), false);
@@ -1458,17 +1413,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('importFileNameLabel').textContent = f
       ? `✅ Đã chọn: ${f.name}`
       : 'Chạm để chọn tệp .json hoặc .xlsx';
-  });
-
-  const params = new URLSearchParams(window.location.search);
-  if (params.get('autovoice') === '1') {
-    const txt = params.get('speech') || state.bootstrap?.day?.morning_speech;
-    if (txt) setTimeout(() => speakText(txt), 600);
-  }
-
-  // Trình duyệt chưa cho đọc to khi chưa chạm vào trang: báo người dùng chạm 1 lần để nghe
-  window.addEventListener('lnv-speech-blocked', () => {
-    showToast('🔊 Chạm vào màn hình để nghe lời nhắc', 8000);
   });
 
   // Mở app (hoặc quay lại app) là kiểm tra nhắc ngay, không phải chờ 20 giây
@@ -1560,16 +1504,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('luckyModal').classList.add('open');
   };
   document.getElementById('btnCloseLuckyModal').onclick = () => document.getElementById('luckyModal').classList.remove('open');
-
-  // Đọc lời nhắc
-  document.getElementById('btnSpeakDay').onclick = () => {
-    if (state.isSpeaking) {
-      window.NativeBridge.stopSpeaking();
-      setSpeakingUI(false);
-    } else if (state.bootstrap?.day?.morning_speech) {
-      speakText(state.bootstrap.day.morning_speech);
-    }
-  };
 
   // Đổi giao diện Sáng / Tối
   document.getElementById('btnThemeToggle').onclick = () => {
@@ -1770,9 +1704,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     const d = state.bootstrap.day;
     const disp = state.bootstrap.settings.display_name || 'Bạn';
     const title = `📲 Lịch nhắc ${disp} • ${d.weekday_name} ${d.day}/${d.month}`;
-    await window.NativeBridge.fireImmediateNotification(title, d.lockscreen_summary, d.morning_speech, state.swRegistration);
-    showToast('🔔 Đã hiển thị thông báo màn hình & đang đọc lời nhắc!');
-    speakText(d.morning_speech);
+    await window.NativeBridge.fireImmediateNotification(title, d.lockscreen_summary, state.swRegistration);
+    showToast('🔔 Đã hiển thị thông báo thử trên màn hình!');
   };
 
   document.getElementById('btnExportIcsOffline').onclick = async () => {
@@ -1793,10 +1726,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       advance_minutes: document.getElementById('setAdvanceMin').value || '60',
       advance_enabled: document.getElementById('setAdvanceEnabled').checked ? '1' : '0',
       prev_day_time: document.getElementById('setPrevDayTime').value,
-      voice_name: document.getElementById('setVoiceName').value,
       show_school_week: document.getElementById('setShowSchoolWeek').value,
       week_offset: document.getElementById('setWeekOffset').value,
-      auto_speak: document.getElementById('setAutoSpeak').checked ? '1' : '0',
     });
     showToast('💾 Đã lưu cài đặt trên thiết bị!');
     loadDay(state.selectedDate, false);
