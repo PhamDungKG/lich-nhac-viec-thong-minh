@@ -622,10 +622,30 @@
       const dt = extractExplicitDateFromText(ln, fallbackYear, false);
       if (dt) { anchor = dt; break; }
     }
-    const monday = anchor ? getMondayOfISO(anchor) : null;
+    // Ngày không ghi năm: chọn năm gần hôm nay nhất (TKB tháng 1 xem từ tháng 12 => năm sau)
+    const nearYear = (cd) => {
+      if (cd.y) return cd.y;
+      const now = new Date();
+      let best = now.getFullYear(), bd = Infinity;
+      for (const y of [best - 1, best, best + 1]) {
+        const dd = Math.abs(new Date(y, cd.m - 1, cd.d) - now);
+        if (dd < bd) { bd = dd; best = y; }
+      }
+      return best;
+    };
+    let monday = anchor ? getMondayOfISO(anchor) : null;
+    // Không có dòng "Từ ngày..." nhưng tiêu đề cột ghi ngày => suy ra tuần
+    const withDate = res.items.find((it) => it.col_date);
+    if (!monday && withDate) {
+      const cd = withDate.col_date;
+      monday = getMondayOfISO(toISODate(nearYear(cd), cd.m, cd.d));
+      anchor = monday;
+    }
     let items = res.items.map((it) => ({
       weekday: it.weekday,
-      exact_date: monday ? addDaysISO(monday, it.weekday) : '',
+      exact_date: it.col_date
+        ? toISODate(nearYear(it.col_date), it.col_date.m, it.col_date.d)
+        : (monday ? addDaysISO(monday, it.weekday) : ''),
       group_type: groupType,
       period_label: it.period_label,
       start_time: it.start_time,

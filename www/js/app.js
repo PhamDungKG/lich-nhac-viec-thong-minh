@@ -1065,9 +1065,16 @@ async function scanSinglePhotoQueueItem(item, onProg) {
     };
   });
 
-  photoState.scannedRows.push(...mappedRows);
+  // Cùng môn, tiết liền nhau => 1 dòng (VD Tiết 1-3 Toán 07:00-09:45) cho dễ nhìn
+  const joinedRows = window.ScheduleParser && window.ScheduleParser.mergeContiguous
+    ? window.ScheduleParser.mergeContiguous(mappedRows, {
+      keyOf: (x) => [x.task_date, x.weekday, x.group_type, x.place_label].join('|'),
+    })
+    : mappedRows;
+  item.scannedCount = joinedRows.length;
+  photoState.scannedRows.push(...joinedRows);
   photoState.scannedRows.sort((a, b) => (a.task_date + a.start_time).localeCompare(b.task_date + b.start_time));
-  return mappedRows.length;
+  return joinedRows.length;
 }
 
 function loadImageFileAsQueueItem(file, indexHint) {

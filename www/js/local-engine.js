@@ -73,7 +73,35 @@
     return createDefaultStore();
   }
 
+  // Cùng môn học, tiết liền nhau (Tiết 1 + Tiết 2 + Tiết 3) => gộp thành 1 mục lịch cho gọn,
+  // áp dụng cả cho lịch đã lưu từ trước. Cần ScheduleParser (nạp sau tệp này).
+  function compactStore() {
+    const SP = global.ScheduleParser;
+    if (!SP || !SP.mergeContiguous) return false;
+    const w = SP.mergeContiguous(store.weekly, {
+      noteField: 'subtitle',
+      keyOf: (x) => [x.weekday, x.group_type || 'primary', x.group_label || '', x.effective_from || '', x.effective_to || ''].join('|'),
+    });
+    const t = SP.mergeContiguous(store.tasks, {
+      noteField: 'notes',
+      keyOf: (x) => [x.task_date, x.category || '', x.group_label || '', x.completed ? 1 : 0].join('|'),
+    });
+    const changed = w.length !== store.weekly.length || t.length !== store.tasks.length;
+    if (changed) {
+      store.weekly = w;
+      store.tasks = t;
+    }
+    return changed;
+  }
+  let compactedOnce = false;
+  function compactOnceOnStartup() {
+    if (compactedOnce || !global.ScheduleParser) return;
+    compactedOnce = true;
+    if (compactStore()) saveStore();
+  }
+
   function saveStore() {
+    compactStore();
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
     } catch (e) {
@@ -257,6 +285,7 @@
   }
 
   function buildDayBundle(isoDate) {
+    compactOnceOnStartup();
     const dt = parseISODate(isoDate);
     const wday = jsDateToWeekdayMonday0(dt);
     const wname = WEEKDAY_NAMES_VI[wday];

@@ -1383,6 +1383,76 @@
   // ---------------------------------------------------------------------------
   // HOÀN THIỆN KẾT QUẢ
   // ---------------------------------------------------------------------------
+  // ---------------------------------------------------------------------------
+  // GỘP CÙNG MÔN HỌC CÁC TIẾT LIỀN NHAU => 1 MỤC (VD Tiết 1 + Tiết 2 Toán => Tiết 1-2 Toán 07:00-08:55)
+  // ---------------------------------------------------------------------------
+  function toMins(hhmm) {
+    const m = String(hhmm || '').match(/^(\d{1,2}):(\d{2})/);
+    return m ? Number(m[1]) * 60 + Number(m[2]) : NaN;
+  }
+
+  function sameText(a, b) {
+    const k = (x) => fold(x).replace(/[^a-z0-9]/g, '');
+    return k(a) === k(b);
+  }
+
+  function mergePeriodLabels(a, b) {
+    const re = /^\s*tiết\s*(\d{1,2})(?:\s*[-–]\s*(\d{1,2}))?\s*(.*)$/i;
+    const ma = String(a || '').match(re), mb = String(b || '').match(re);
+    if (ma && mb && fold(ma[3]) === fold(mb[3])) {
+      const lo = Math.min(Number(ma[1]), Number(mb[1]));
+      const hi = Math.max(Number(ma[2] || ma[1]), Number(mb[2] || mb[1]));
+      return `Tiết ${lo}-${hi}${ma[3] ? ' ' + ma[3].trim() : ''}`;
+    }
+    return a || b || '';
+  }
+
+  function mergeNotes(a, b) {
+    if (!a || !b || sameText(a, b)) return a || b || '';
+    return `${a} • ${b}`;
+  }
+
+  /**
+   * Gộp các mục cùng ngày/thứ, cùng nơi, cùng tên môn, phòng không mâu thuẫn và nối tiếp nhau
+   * (giờ bắt đầu mục sau cách giờ kết thúc mục trước <= maxGap phút — giờ ra chơi giữa 2 tiết).
+   * fields: tên trường ghi chú ('subtitle' cho TKB, 'notes' cho việc theo ngày).
+   */
+  function mergeContiguous(list, opts = {}) {
+    const maxGap = opts.maxGap ?? 30;
+    const noteField = opts.noteField || 'subtitle';
+    const keyOf = opts.keyOf || ((x) => [
+      x.task_date || '', x.task_date ? '' : x.weekday, x.group_type || x.category || '', x.group_label || '',
+      x.place_label || '', x.teacher || '', x.effective_from || '', x.effective_to || '',
+    ].join('|'));
+    const order = list.map((x, i) => ({ x, i, k: keyOf(x), s: toMins(x.start_time), e: toMins(x.end_time) }));
+    const sorted = order.slice().sort((p, q) => (p.k < q.k ? -1 : p.k > q.k ? 1 : (p.s || 0) - (q.s || 0)));
+    const out = [];
+    const removed = [];
+    let cur = null;
+    for (const o of sorted) {
+      const ok = cur && cur.k === o.k && !Number.isNaN(cur.e) && !Number.isNaN(o.s) &&
+        o.s >= cur.e - 1 && o.s - cur.e <= maxGap &&
+        sameText(cur.x.title, o.x.title) &&
+        (!cur.x.location || !o.x.location || sameText(cur.x.location, o.x.location));
+      if (ok) {
+        const m = cur.x;
+        m.end_time = o.x.end_time || m.end_time;
+        m.period_label = mergePeriodLabels(m.period_label, o.x.period_label);
+        m.location = m.location || o.x.location || '';
+        if (noteField in m || noteField in o.x) m[noteField] = mergeNotes(m[noteField], o.x[noteField]);
+        cur.e = Number.isNaN(o.e) ? cur.e : Math.max(cur.e, o.e);
+        removed.push(o.x);
+        continue;
+      }
+      cur = { ...o, x: { ...o.x } };
+      out.push(cur);
+    }
+    out.sort((p, q) => p.i - q.i);
+    const merged = out.map((o) => o.x);
+    merged.removed = removed;
+    return merged;
+  }
+
   function finalize(res) {
     const seen = new Set();
     const items = [];
@@ -1394,6 +1464,9 @@
       seen.add(key);
       items.push(it);
     }
+    const joined = mergeContiguous(items);
+    items.length = 0;
+    items.push(...joined);
     items.sort((a, b) =>
       (a.task_date && b.task_date ? a.task_date.localeCompare(b.task_date) : 0) ||
       a.weekday - b.weekday ||
@@ -1495,6 +1568,7 @@
 
   return {
     PERIOD_PRESETS,
+    mergeContiguous,
     buildPeriods,
     loadCustomPeriods,
     setCustomPeriods,
